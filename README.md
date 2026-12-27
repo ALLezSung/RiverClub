@@ -41,6 +41,22 @@
 
 每次决策只提供该席手牌、其风格、公开行动、公共局面与合法金额约束。[提示模板](backend/poker/agents/model.py)要求返回单条 JSON。超时、网络异常、格式错误或动作非法时过牌或弃牌。12 秒总时限不因动画倍速和存档延长。Windows 下用当前用户的 DPAPI 保护密钥。换用户或换机时需重新配置可用凭据。
 
+## 本机项目目录
+
+本机开发、测试和打包统一在 `D:\DeskBox\Files\proj\Poker` 下进行。开发计划以 [docs/plan.md](docs/plan.md) 为准。请在此目录打开终端或 IDE。解压发行包的玩家依旧可以在其他可写位置独立运行。
+
+| 目录 | 用途 | 版本管理与发布 |
+| --- | --- | --- |
+| `docs/`、`training/reports/` | 开发计划、验收资料、策略评估和测量记录 | 随源码提交并发布 |
+| `assets/masters/` | 四份用于重制声音的 WAV 母带 | 仅指定的四份进入 Git，两个发行包都排除母带 |
+| `frontend/public/audio/` | 游戏所用的四份 WAV 和采样清单 | 随源码提交，构建时复制到 `frontend/dist/audio/` |
+| `.venv/`、`frontend/node_modules/` | 开发环境和依赖 | 仅本机保留 |
+| `data/`、`.backup/` | 个人数据库和本机历史备份 | 不提交、不发布，清理临时文件时保留 |
+| `.review/` | 测试数据、截图、独立构建和验收副本 | 仅临时使用，保留需要的结果后再清理 |
+| `frontend/dist/`、`release/` | 可运行的前端、发行 ZIP 和 SHA-256 清单 | 不提交。两种发行包都内置前端成品 |
+
+请用 [打包脚本](scripts/package_release.py) 生成发行包。直接压缩工作目录会混入个人数据和开发素材。历史差异包依赖 Git 提交 `f8091ce`，恢复前请阅读本机 `.backup/README.md` 和[恢复说明](docs/架构与兼容.md#历史差异备份)。
+
 ## 源码开发
 
 已验证 Python 3.14.10、Node.js 26 和 npm 12。源码包没有 Python 运行时，首次安装依赖需要本地缓存或网络。可使用 uv，也可由 `scripts\setup.bat` 回退到 python 和 pip。修改前端后记得重新构建，启动脚本只会在缺少成品时自动构建。

@@ -536,10 +536,24 @@ python -m training.verify_release</pre>
 <tr><td>牌桌</td><td>velvet.wav</td><td>84</td><td>24</td><td>68.571 秒</td><td>22,000</td><td>83 / 969</td></tr>
 <tr><td>最终排名</td><td>podium.wav</td><td>100</td><td>12</td><td>28.800 秒</td><td>29,500</td><td>2,377 / 3,900</td></tr>
 </tbody></table></div>
-<p><strong>scripts/prepare_audio.py</strong> 记录了原始素材到游戏成品的处理过程。按目标小节截取，片首与后续乐句交叠 260–320 ms，用余弦曲线淡化，保存 24 kHz 双声道 16 位 PCM。排名主题在导出时调整到目标速度，运行时动画倍速不会改变音乐音高。四份原始 WAV 已保存在本机项目的 <code>assets/masters/</code>，用于重新运行素材制作脚本。审查时在隔离目录重新处理了这四份母带，四个 WAV 和 <code>clips.json</code> 均与发布文件逐字节一致。采样清单固定使用 UTF-8 与 LF，保证 Windows 上重新制作与从 Git 检出的文件一致。<strong>音量与接缝测量</strong>保留检验值。母带、服务返回元数据及临时下载凭据均不写入发布包或 Git。</p>
+<p><strong>scripts/prepare_audio.py</strong> 记录了原始素材到游戏成品的处理过程。按目标小节截取，片首与后续乐句交叠 260–320 ms，用余弦曲线淡化，保存 24 kHz 双声道 16 位 PCM。排名主题在导出时调整到目标速度，运行时动画倍速不会改变音乐音高。采样清单使用 UTF-8 与 LF，确保 Windows 上重制的清单和从 Git 检出的文件一致。</p>
+<h4 id="assets-3">母带与发行文件</h4>
+<p>本机项目 <code>D:\DeskBox\Files\proj\Poker</code> 的 <code>assets/masters/</code> 只追踪四份指定的原始 WAV，格式均为 48 kHz、双声道、16 位 PCM。每份文件的名称都在 <code>.gitignore</code> 中单独列为例外。其他录音、生成服务返回的元数据和临时下载凭据留在本机，勿强制加入 Git。</p>
+<div class="scroll" tabindex="0"><table>
+<thead><tr><th>母带时长</th><th>用途</th><th>游戏文件</th></tr></thead><tbody>
+<tr><td>48 秒</td><td>主菜单</td><td><code>neon.wav</code></td></tr>
+<tr><td>80 秒</td><td>牌桌</td><td><code>velvet.wav</code></td></tr>
+<tr><td>43.2 秒</td><td>最终排名</td><td><code>podium.wav</code></td></tr>
+<tr><td>24 秒</td><td>拟音采样</td><td><code>foley.wav</code>、<code>clips.json</code></td></tr>
+</tbody></table></div>
+<p>两个发行包都排除原始母带。玩家使用包内已处理的声音即可。开发者需要重新制作声音时，从 Git 检出完整项目，确认母带目录只有上述四个输入，再从项目根目录运行以下命令。命令会写入 <code>frontend/public/audio/</code>，随后更新前端构建。</p>
+<pre>git ls-files -- assets/masters
+.\.venv\Scripts\python.exe -B scripts\prepare_audio.py assets\masters
+npm.cmd --prefix frontend run build</pre>
+<p>已在独立目录重制并逐字节比对四份 WAV 和 <code>clips.json</code>，结果与游戏正式文件一致。</p>
 <p><strong>测量数据</strong> 用有符号 16 位采样值表示峰值和差值。首尾差取左右声道中较大的一项。P99 取接缝前后各 0.5 秒内相邻同声道样本差绝对值的第 99 百分位。三段首尾差均低于对应 P99。数值检查与试听配合使用，不能保证所有音频设备有完全一致的听感。</p>
 <p><strong>clips.json</strong> 在 foley.wav 中划出洗牌、滑牌、翻牌、筹码、收池、冲击、轻敲、提示和庆祝九类音色。<strong>mixer.ts</strong> 复用音频缓冲，限制瞬时音源，按行动编排节奏、轻微变速与叠加。主音量、音乐、游戏和 UI 分别有独立增益。切景采用约 0.7 秒淡出和 0.8 秒淡入。单挑变奏用同一牌桌曲的延迟与滤波，跑牌时切换悬念音色。缺少音频资源时仍可玩牌。</p>
-<h3 id="assets-3">来源与许可记录</h3>
+<h3 id="assets-4">来源与许可记录</h3>
 <p>字体 Press Start 2P 与 Silkscreen 随包分发，项目内保留各自的 OFL 原文。中文由操作系统提供，无额外中文字体下载。</p>
 <p>19 项 Python 运行依赖、13 项浏览器代码与字体的名称、版本、许可声明及原文见<strong>第三方清单</strong>。清单基于本机已安装包和 Vite 实际构建输出，可通过 <code>python scripts/collect_licenses.py --check</code> 重新核对。</p>
 <p>Windows x64 便携包使用 uv 安装的 python-build-standalone CPython 3.14.10，BUILD 20261124。包内保留 <code>runtime/LICENSE.txt</code> 和 <code>runtime/BUILD</code>。裁去开发工具、安装器、Tk 和缓存，运行库版本见 <strong>requirements-runtime.lock</strong>。</p>
