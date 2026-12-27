@@ -1,4 +1,4 @@
-# River Club 0.2.0 / CPython 3.14 / Windows x64
+# River Club 0.2.0 / CPython 3.14 / Windows x64 + macOS arm64/x64
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0

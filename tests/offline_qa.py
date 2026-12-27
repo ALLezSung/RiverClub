@@ -1,4 +1,4 @@
-"""Exercise a local Windows release, including a restart, with disposable data.
+"""Exercise a native Windows or macOS release, including a restart, with disposable data.
 
 Run from a development environment, pointing at a trusted extracted release.
 This refuses to start if the normal game port is occupied.
@@ -17,11 +17,14 @@ from urllib.request import ProxyHandler, build_opener
 
 from playwright.sync_api import sync_playwright
 
+from scripts.package_release import VERSION
+
+from .presentation_qa import MONITOR
 from .workspace import temporary_directory
 
 ADDRESS = ("127.0.0.1", 8765)
 URL = "http://%s:%d" % ADDRESS
-HEALTH = {"name": "river-club", "version": "0.2.0", "policy": "river-mccfr-v2"}
+HEALTH = {"name": "river-club", "version": VERSION, "policy": "river-mccfr-v2"}
 
 
 def check_available():
@@ -47,24 +50,43 @@ def wait_until_stopped():
 @contextmanager
 def server(root, data):
     check_available()
-    env = os.environ.copy()
-    for variable in ("RIVER_POLICY", "PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
-        env.pop(variable, None)
-    env.update(RIVER_DATA=data, NO_PROXY="*")
-    runtime = root / "runtime/python.exe"
-    if runtime.is_file():
-        # No Python, Node, uv, npm, pip or other dev tools on PATH.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k
+        in {
+            "SYSTEMROOT",
+            "SYSTEMDRIVE",
+            "COMSPEC",
+            "TEMP",
+            "TMP",
+            "TMPDIR",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "HOME",
+            "LANG",
+            "LC_ALL",
+            "WINDIR",
+        }
+    }
+    if data is not None:
+        env["RIVER_DATA"] = str(data)
+    env["NO_PROXY"] = "*"
+    win = os.name == "nt"
+    flags = subprocess.CREATE_NO_WINDOW if win else 0
+    if win:
         env["PATH"] = str(Path(env["SYSTEMROOT"]) / "System32")
-        cmd = [str(runtime), "-I", "-B"]
+        probe_cmd = [env["COMSPEC"], "/d", "/c", "Start.bat", "--no-browser"]
+        if (root / "game/runtime/python.exe").is_file():
+            cmd = ["game/runtime/python.exe", "-I", "-B", "game/launch.py"]
+        else:
+            cmd = [".venv/Scripts/python.exe", "-B", "scripts/launch.py"]
+        start = [str(root / cmd[0]), *cmd[1:], "--no-browser"]
     else:
-        cmd = [str(root / ".venv/Scripts/python.exe"), "-B"]
-    flags = subprocess.CREATE_NO_WINDOW
-    process = subprocess.Popen(
-        [*cmd, "scripts/launch.py", "--no-browser"],
-        cwd=root,
-        env=env,
-        creationflags=flags,
-    )
+        env["PATH"] = "/usr/bin:/bin"
+        start = probe_cmd = [str(root / "Start.command"), "--no-browser"]
+    process = subprocess.Popen(start, cwd=root, env=env, creationflags=flags)
     try:
         opener = build_opener(ProxyHandler({}))
         for _ in range(100):
@@ -78,9 +100,9 @@ def server(root, data):
                 time.sleep(0.1)
         else:
             raise TimeoutError("backend did not start")
-        # Exercise Start.bat's runtime selection and duplicate-launch branch.
+        # A second start must find the same instance instead of replacing it.
         probe = subprocess.run(
-            [env["COMSPEC"], "/d", "/c", "Start.bat", "--no-browser"],
+            probe_cmd,
             cwd=root,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -100,18 +122,44 @@ def server(root, data):
         wait_until_stopped()
 
 
-def run(root):
-    assert os.name == "nt"
+def finish_hand(page):
+    # Keep playing after the restart. The live server chooses the deal.
+    for _ in range(40):
+        ready = page.locator(
+            ".bar .mint:enabled,.bar .all:enabled,.bar .result,.end .wide,.bar .star"
+        ).first
+        ready.wait_for()
+        if page.locator(".bar .result,.end .wide,.bar .star").count():
+            return
+        if page.locator(".bar .mint:enabled").count():
+            page.locator(".bar .mint:enabled").click()
+        else:
+            page.locator(".bar .all:enabled").click()
+            page.get_by_role("button", name="确认全下").click()
+        page.wait_for_timeout(120)
+    raise AssertionError("Unfinished hand after restart")
+
+
+def run(root, *, fresh=False, chromium=False):
+    if fresh and (root / "data").exists():
+        raise ValueError("Expected a fresh extraction, never use an existing database")
     errors = []
     externals = []
     resources = set()
     with temporary_directory() as data, sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge", headless=True)
+        browser = p.chromium.launch(
+            channel=None if chromium else "msedge", headless=True
+        )
         try:
             for boot in (1, 2):
-                with server(root, data):
+                with server(root, None if fresh else data):
+                    if fresh:
+                        assert (root / "data/river.db").is_file() and not (
+                            root / "game/data"
+                        ).exists()
                     page = browser.new_page(viewport=dict(width=1366, height=768))
-                    page.set_default_timeout(12500)
+                    page.set_default_timeout(20000)
+                    page.add_init_script("(" + MONITOR + ")()")
 
                     def local(route):
                         request = route.request
@@ -142,7 +190,7 @@ def run(root):
                     )
 
                     def click(label):
-                        page.get_by_text(label, exact=True).first.click()
+                        page.get_by_role("button", name=label, exact=True).first.click()
 
                     if boot == 1:
                         assert page.request.get(URL + "/api/saves").json() == []
@@ -204,6 +252,9 @@ def run(root):
                     current = page.request.get(URL + "/api/menu").json()
                     assert current["effects"]["ink"] == "four"
                     game = current["state"]["game"]
+                    page.wait_for_function(
+                        "audioLog.loops.length && audioLog.hits.length"
+                    )
                     if boot == 1:
                         click("保存游戏")
                         page.get_by_text("已保存当前牌局").wait_for()
@@ -213,11 +264,12 @@ def run(root):
                         assert page.locator(".scene canvas").evaluate(
                             "c=>Boolean(c.getContext('2d'))"
                         )
-                        page.locator(".result,.bar .mint,.bar .all").first.wait_for()
-                        if page.locator(".bar .mint").count():
-                            with page.expect_response("**/api/play") as action:
-                                page.locator(".bar .mint").click()
-                            assert action.value.ok
+                        finish_hand(page)
+                        settled = page.request.get(URL + "/api/menu").json()
+                        assert settled["state"]["game"]["done"]
+                        page.wait_for_function(
+                            "audioLog.loops.length && audioLog.hits.length"
+                        )
                     page.wait_for_timeout(400)
                     page.close()
         finally:
@@ -229,7 +281,7 @@ def run(root):
         for name in ["neon.wav", "velvet.wav", "podium.wav", "foley.wav", "clips.json"]
     )
     print(
-        "Isolated launch, duplicate Start.bat, test profile, settings, save, restart, load and 2D fallback OK.",
+        "Isolated launch, second launch, audio, profile, settings, save, reload, full hand and Canvas fallback OK.",
         len(resources),
         "local resources. External page requests:",
         len(externals),
@@ -239,4 +291,6 @@ def run(root):
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("root", type=Path)
-    run(args.parse_args().root.resolve())
+    args.add_argument("--chromium", action="store_true")
+    options = args.parse_args()
+    run(options.root.resolve(), chromium=options.chromium)

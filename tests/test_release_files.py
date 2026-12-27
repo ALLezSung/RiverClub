@@ -1,96 +1,291 @@
-"""Keep the checkout, deployed assets and release archives consistent."""
+"""Exercise each edition against a checkout containing private and stale files."""
 
 import errno
 import hashlib
+import json
 from zipfile import ZipFile
 
 import pytest
 
-from scripts.package_release import REQUIRED, VERSION, project, publish
+from scripts.package_release import MANIFEST, PREFIX, archive, publish
+from scripts.release_files import (
+    GROUPS,
+    ROOT,
+    TARGETS,
+    frontend,
+    player,
+    safe_name,
+    source,
+    version,
+)
 from tests import offline_qa
+
+
+def put(tree, name, content=b"fixture"):
+    path = tree / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    return path
 
 
 @pytest.fixture
 def tree(tmp_path):
-    public = "frontend/public/audio/clips.json"
-    files = [
-        *REQUIRED,
-        "frontend/dist/index.html",
-        public,
-        public.replace("public", "dist"),
-        "training/reports/arena.json",
-        "licenses/third-party/README.md",
-        "backend/poker/game.py",
-    ]
-    for name in files:
-        path = tmp_path / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b"fixture")
-    return tmp_path, set(files)
+    for group in GROUPS.values():
+        for key in group:
+            put(tmp_path, key)
+    for name in ("package.json", "package-lock.json"):
+        put(tmp_path, "frontend/" + name, b'{"version":"0.2.0"}')
+    return tmp_path
 
 
-def test_package_excludes_private_data_and_temporary_files(tree):
-    root, expected = tree
-    for name in (
+@pytest.fixture
+def built(tree):
+    dist = tree / "frontend/dist"
+    put(
+        dist,
+        "index.html",
+        b'<script src="/assets/a-12345678.js"></script><link href="/assets/a-12345678.css">',
+    )
+    data = {
+        "index.html": {
+            "isEntry": True,
+            "file": "assets/a-12345678.js",
+            "css": ["assets/a-12345678.css"],
+            "assets": ["assets/b-12345678.woff2"],
+            "dynamicImports": ["renderer"],
+        },
+        "renderer": {"file": "assets/gl-12345678.js", "imports": ["index.html"]},
+    }
+    put(dist, ".vite/manifest.json", json.dumps(data).encode())
+    put(dist, "assets/a-12345678.js", b'import("./gl-12345678.js")')
+    put(dist, "assets/gl-12345678.js")
+    put(dist, "assets/a-12345678.css", b"url(/assets/b-12345678.woff2)")
+    put(dist, "assets/b-12345678.woff2")
+    for key in GROUPS["media"]:
+        put(dist, key.removeprefix("frontend/public/"))
+    return tree
+
+
+def runtime(root, target="Windows-x64"):
+    return {
+        (
+            "runtime/python.exe"
+            if target == "Windows-x64"
+            else "runtime/bin/python3.14"
+        ): root / "README.md"
+    }
+
+
+def test_source_checkout_has_complete_lists_without_dev_install(tree):
+    expected = source(tree)
+    assert set(expected) == {key for group in GROUPS.values() for key in group}
+    assert not any(
+        k.startswith(("frontend/dist/", "runtime/", "assets/")) for k in expected
+    )
+    assert "docs/River-Club-v0.2.html" not in expected
+    assert "frontend/public/audio/foley.wav" in expected
+    assert "tests/fixtures/v01.json" in expected
+    assert "training/reports/arena.json" in expected
+    assert "scripts/release_runtime.json" in expected
+    assert ".github/workflows/release.yml" in expected
+    assert set(source()) == set(expected)
+
+
+def test_reviewed_tree_covers_all_live_code():
+    approved = set(source())
+    for folder in ("backend", "frontend/src", "scripts", "training", "tests"):
+        for path in (ROOT / folder).rglob("*"):
+            if (
+                path.suffix
+                in {".py", ".tsx", ".css", ".ts", ".ps1", ".bat", ".command"}
+                and path.is_file()
+            ):
+                assert path.relative_to(ROOT).as_posix() in approved
+    assert {
+        p.relative_to(ROOT).as_posix()
+        for p in (ROOT / "frontend/public/audio").glob("*")
+        if p.is_file()
+    } == set(GROUPS["media"])
+
+
+def test_unreviewed_and_sensitive_files_never_enter_either_build(built):
+    for name in [
         "data/river.db",
         "data/profile.json",
         "backend/.local/prefs.json",
         "backend/.env",
         "backend/poker/state.db",
+        "backend/poker/credentials.json",
         "backend/poker/__pycache__/test.py",
+        "backend/poker/private.py",
         ".review/qa/career.json",
         ".backup/previous.json",
+        ".git/config",
         "assets/masters/original.wav",
         "frontend/node_modules/secret.json",
-    ):
-        p = root / name
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(b"excluded")
-    assert set(project(root)) == expected
+        "frontend/dist/audio/throwaway.wav",
+        "frontend/dist/assets/leak-12345678.js",
+        "frontend/public/keys.json",
+        "frontend/src/local.ts",
+        "scripts/test_token.py",
+        "docs/local-notes.md",
+        "training/reports/personal.json",
+    ]:
+        put(built, name, b"excluded")
+    for files in (source(built), player(built, "Windows-x64", runtime(built))):
+        assert all(p.read_bytes() != b"excluded" for p in files.values())
 
 
-@pytest.mark.parametrize("problem", ["stale", "removed", "missing"])
-def test_public_assets_match_in_both_directions(tree, problem):
-    root, _ = tree
-    deployed = root / "frontend/dist/audio/clips.json"
-    if problem == "stale":
-        deployed.write_bytes(b"incorrect")
-    elif problem == "removed":
-        (root / "frontend/public/audio/clips.json").unlink()
-    else:
-        deployed.unlink()
-    with pytest.raises(ValueError, match=r"Rebuild the frontend for audio/clips"):
-        project(root)
+@pytest.mark.parametrize(
+    "name",
+    [
+        "backend/poker/agents/policy.json",
+        "backend/poker/agents/v2/policy_v2.json",
+        "licenses/third-party/python/uvicorn/LICENSE.md",
+        "scripts/play.py",
+        "frontend/dist/assets/gl-12345678.js",
+        "frontend/dist/assets/b-12345678.woff2",
+        "frontend/dist/.vite/manifest.json",
+        "frontend/public/audio/clips.json",
+        "frontend/dist/audio/clips.json",
+    ],
+)
+def test_missing_required_inputs_abort_the_player_build(built, name):
+    (built / name).unlink()
+    with pytest.raises(ValueError, match="Missing or linked"):
+        player(built, "Windows-x64", runtime(built))
 
 
-def test_both_archives_share_source_and_match_their_checksums(tree):
-    root, _ = tree
-    dest = root / "release"
-    source = project(root)
-    runtime = {"runtime/python.exe": root / "README.md"}
-    publish(dest, source, runtime)
-    manifest = dest / f"River-Club-v{VERSION}-SHA256.txt"
-    hashes = dict(line.split()[::-1] for line in manifest.read_text().splitlines())
-    assert len(hashes) == 2
-    for filename, expected in hashes.items():
+def test_stale_audio_and_mismatched_vite_index(built):
+    put(built, "frontend/dist/audio/clips.json", b"outdated")
+    with pytest.raises(ValueError, match="Rebuild the frontend for audio/clips"):
+        frontend(built)
+    put(built, "frontend/dist/index.html", b"wrong entry")
+    with pytest.raises(ValueError, match="manifest disagree"):
+        frontend(built)
+
+
+def test_manifest_does_not_allow_unresolved_or_private_inputs(built):
+    p = built / "frontend/dist/.vite/manifest.json"
+    data = json.loads(p.read_bytes())
+    data["renderer"]["file"] = "../.env"
+    p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Unexpected Vite asset"):
+        frontend(built)
+    del data["renderer"]
+    p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="Unresolved Vite import"):
+        frontend(built)
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_each_player_edition_has_only_one_launcher_and_runtime(built, target):
+    files = player(built, target, runtime(built, target))
+    assert {k for k in files if "/" not in k} == {TARGETS[target][0], "玩家说明.txt"}
+    assert (
+        "game/launch.py" in files
+        and "game/frontend/dist/assets/gl-12345678.js" in files
+    )
+    assert "game/backend/poker/agents/v2/policy_v2.json" in files
+    assert not any(
+        any(
+            token in k
+            for token in (
+                "scripts/",
+                "frontend/public/",
+                ".vite/",
+                ".git",
+                "tests/",
+                "training/",
+                ".tsx",
+                "package-lock",
+                "requirements",
+            )
+        )
+        for k in files
+    )
+    assert sum(k.endswith(".wav") for k in files) == 4
+    out = built / f"{target}.zip"
+    archive(files, out)
+    with ZipFile(out) as z:
+        if target.startswith("macOS"):
+            for key in ("Start.command", "game/runtime/bin/python3.14"):
+                assert (z.getinfo("River-Club/" + key).external_attr >> 16) & 0o111
+
+
+def test_version_and_release_metadata(tree):
+    assert version(tree) == "0.2.0"
+    put(tree, "frontend/package.json", b'{"version":"0.2.1"}')
+    with pytest.raises(ValueError, match="version"):
+        version(tree)
+
+
+@pytest.mark.parametrize(
+    "name", ["", "/abs", "./x", "a//b", "a/../b", "C:/data", "a\\b", "file:ads", "x."]
+)
+def test_unsafe_names(name):
+    with pytest.raises(ValueError):
+        safe_name(name)
+
+
+def test_archive_reproducible_and_case_safe(tree):
+    first = tree / "1.zip"
+    second = tree / "2.zip"
+    items = source(tree)
+    archive(items, first)
+    archive(dict(reversed(items.items())), second)
+    assert first.read_bytes() == second.read_bytes()
+    with pytest.raises(ValueError, match="colliding"):
+        archive({"A": first, "a": first}, second)
+
+
+def test_independent_archives_share_checksums_only_for_the_current_platforms(built):
+    dest = built / "release"
+    packages = {
+        "Windows-x64": player(built, "Windows-x64", runtime(built)),
+        "source": source(built),
+    }
+    publish(dest, packages)
+    hashes = dict(
+        line.split()[::-1] for line in (dest / MANIFEST).read_text().splitlines()
+    )
+    assert set(hashes) == {f"{PREFIX}-{kind}.zip" for kind in packages}
+    for target, files in packages.items():
+        filename = f"{PREFIX}-{target}.zip"
         artifact = dest / filename
-        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == expected
-        members = source if filename.endswith("-source.zip") else source | runtime
+        assert hashlib.sha256(artifact.read_bytes()).hexdigest() == hashes[filename]
         with ZipFile(artifact) as z:
-            assert set(z.namelist()) == {"River-Club/" + key for key in members}
-            for name, path in members.items():
-                assert z.read("River-Club/" + name) == path.read_bytes()
+            assert set(z.namelist()) == {"River-Club/" + key for key in files}
+            for key, path in files.items():
+                assert z.read("River-Club/" + key) == path.read_bytes()
+    with pytest.raises(ValueError, match="empty output"):
+        publish(dest, {"source": source(built)})
 
 
-def test_failed_portable_build_keeps_previous_source_and_manifest(tree):
-    root, _ = tree
-    dest = root / "release"
-    source = project(root)
-    publish(dest, source, {"runtime/python.exe": root / "README.md"})
+def test_failed_build_or_rename_preserves_existing_packages(tree, monkeypatch):
+    dest = tree / "release"
+    packages = {"source": source(tree), "Windows-x64": runtime(tree)}
+    publish(dest, packages)
     previous = {f.name: f.read_bytes() for f in dest.iterdir()}
-    (root / "README.md").write_text("new source")
+    put(tree, "README.md", b"updated")
     with pytest.raises(FileNotFoundError):
-        publish(dest, source, {"runtime/python.exe": root / "missing"})
+        publish(
+            dest, packages | {"Windows-x64": {"runtime/python.exe": tree / "missing"}}
+        )
+    assert {f.name: f.read_bytes() for f in dest.iterdir()} == previous
+
+    from scripts import package_release
+
+    rename = package_release.os.replace
+
+    def fail_late(src, dst):
+        if dst == dest / MANIFEST and src.name == MANIFEST:
+            raise PermissionError("locked")
+        rename(src, dst)
+
+    monkeypatch.setattr(package_release.os, "replace", fail_late)
+    with pytest.raises(PermissionError, match="locked"):
+        publish(dest, packages)
     assert {f.name: f.read_bytes() for f in dest.iterdir()} == previous
 
 

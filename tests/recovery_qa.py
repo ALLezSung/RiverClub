@@ -125,7 +125,7 @@ def check_inspector(page, session, url):
 
     page.route("**/api/seats/1?*", delay, times=1)
     page.locator(".info").first.click()
-    page.wait_for_selector(".stats-list")
+    page.wait_for_selector('.stats-list[aria-busy="false"]')
     assert status == [409]
     assert "无法读取" not in page.locator(".seat-info").inner_text()
     click(page, "显示隐藏信息")
@@ -135,7 +135,7 @@ def check_inspector(page, session, url):
         assert page.evaluate("!!document.activeElement.closest('.seat-info')")
     page.keyboard.press("Escape")
     page.locator(".info").nth(1).click()
-    page.wait_for_selector(".stats-list")
+    page.wait_for_selector('.stats-list[aria-busy="false"]')
     assert not page.locator(".revealed").count()
     click(page, "显示隐藏信息")
     page.locator(".revealed:has-text('LAG')").wait_for()

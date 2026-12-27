@@ -95,6 +95,7 @@ window.finish=()=>{
 };
 window.inputQA=async()=>{
  const actions=[...document.querySelectorAll('.amount button')];
+ if(actions.map(b=>b.innerText).join('|')!=='MIN|½ POT|¾ POT|POT')throw new Error('Raise presets');
  const box=document.querySelector('.amount input[type=number]');
  const timing=[];
  for(let i=0;i<40;i++){
@@ -156,11 +157,31 @@ def background(page):
          document.dispatchEvent(new Event('visibilitychange'));
         }""")
     page.wait_for_function(
-        "qaAudio.state==='running' && !!document.querySelector('.night-air,.app.limited')"
+        """qaAudio.state==='running' && !document.hidden &&
+           !document.querySelector('.night-air') &&
+           getComputedStyle(document.querySelector('.sky canvas')).transform==='none'"""
     )
     assert page.evaluate("[audioLog.loops.length,audioLog.hits.length]") == before
     cdp.detach()
     return {"method": method, "states": states, "audioReplay": False}
+
+
+def hover_cards(page):
+    # Measure on the settled seven-pot board without screenshot I/O.
+    centers = page.locator(".slots i.filled").evaluate_all(
+        """cards=>cards.map(el=>{
+          const r=el.getBoundingClientRect();
+          return [r.x+r.width/2,r.y+r.height/2];
+        })"""
+    )
+    assert len(centers) == 5
+    page.evaluate("begin()")
+    for x, y in centers * 3:
+        page.mouse.move(x, y)
+        page.wait_for_timeout(190)
+    page.mouse.move(5, 5)
+    page.wait_for_timeout(200)
+    return page.evaluate("finish()")
 
 
 def run(shots=False):
@@ -225,6 +246,7 @@ def run(shots=False):
         assert report["complex"]["backwards"] == 0
         assert report["complex"]["lastAmount"] == session.game.seats[0].chips
         assert report["audio"]["active"] == 1 and report["audio"]["max"] <= 12
+        report["hover"] = hover_cards(page)
         assert page.locator(".counter").count() == 0 and not errors, errors
         output = QA / ("bench-shots.json" if shots else "bench.json")
         output.write_text(

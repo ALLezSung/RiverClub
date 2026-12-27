@@ -86,7 +86,7 @@ MEASURE = """() => {
 const $=s=>Array.from(document.querySelectorAll(s))
 const items=$('.seat,.slots,.wager,.pools,.table .hole,.street,.bar,.hud,.status,.tablelegend')
 const issues=[]
-const protectedItems=$('.hud,.pools,.slots,.wager,.street,.status,.bar,.info')
+const protectedItems=$('.hud,.pools,.slots,.wager,.street,.status,.bar,.info,.chips-stack')
 for(const card of $('.shown img,.hole img,.pos')){
     const r=card.getBoundingClientRect()
     if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)issues.push('edge '+card.className)
@@ -120,6 +120,47 @@ return issues
 }"""
 
 
+# Test the actual lifted image, not just its unchanged layout box. This also
+# checks that the bottom edge of the original slot still holds the hover.
+BOARD = """slot => {
+  const r = e=>e.getBoundingClientRect();
+  const image = slot.querySelector('img');
+  const card = r(image), home = r(slot);
+  const all = s=>Array.from(document.querySelectorAll(s));
+  const error = [];
+  if(card.width<home.width*1.1 || card.top>=home.top || !slot.matches(':hover') ||
+     !slot.contains(document.elementFromPoint(home.x+home.width/2, home.bottom-1)))
+     error.push('hover target');
+  for(const el of all('.slots i,.pools,.street,.wager,.seat,.tablelegend,.chips')){
+    if(el===slot) continue;
+    const b=r(el);
+    const x=Math.min(card.right,b.right)-Math.max(card.left,b.left);
+    const y=Math.min(card.bottom,b.bottom)-Math.max(card.top,b.top);
+    if(x>0.25 && y>0.25)error.push([el.className,x,y])
+  }
+  return {error, pot:card.top-r(document.querySelector('.pools')).bottom,
+    street:r(document.querySelector('.street')).top-card.bottom};
+}"""
+
+
+def inspect_board(page, full):
+    slots = page.locator(".slots i.filled")
+    count = slots.count()
+    assert count in (4, 5)
+    for j in range(count) if full else [count // 2]:
+        cell = slots.nth(j)
+        cell.hover()
+        cell.evaluate(
+            "s=>Promise.all(s.querySelector('img').getAnimations().map(a=>a.finished))"
+        )
+        yield j, cell.evaluate(BOARD)
+    page.mouse.move(4, 4)
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.slots img')].every(
+            e => Math.abs(e.getBoundingClientRect().width-e.parentNode.getBoundingClientRect().width)<.1)"""
+    )
+
+
 MODAL = """() => {
   const modal = document.querySelector('article');
   if(!modal)return ['missing dialog'];
@@ -141,6 +182,7 @@ def run(quick=False):
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         checks = 0
         dialogs = 0
+        clearance = []
 
         def measure(which, js=MEASURE):
             if issues := page.evaluate(js):
@@ -166,6 +208,11 @@ def run(quick=False):
                     checks += 1
                     if n == 8 or (w == 1280 and phase == "stress"):
                         snap(phase)
+                    if n == 8 or w == 1280:
+                        for card, result in inspect_board(page, n == 8):
+                            if result["error"]:
+                                errors.append((n, w, phase, card, result["error"]))
+                            clearance.append([result["pot"], result["street"]])
                     if n != 8:
                         continue
                     for card in range(2):
@@ -174,8 +221,12 @@ def run(quick=False):
                         measure("hover" + str(card))
                     page.mouse.move(4, 4)
                     if phase != "stress":
-                        page.locator(".shown img").nth(6).hover()
-                        measure("opponent hover")
+                        hands = page.locator(".backs.shown")
+                        assert hands.count() == n - 1
+                        for seat in range(n - 1):
+                            hands.nth(seat).hover()
+                            assert hands.nth(seat).evaluate("el=>el.matches(':hover')")
+                            measure(f"opponent hover {seat + 1}")
                         page.mouse.move(4, 4)
                         continue
                     page.locator(".bar .all").click()
@@ -183,7 +234,7 @@ def run(quick=False):
                     measure("confirm", MODAL)
                     page.get_by_text("取消", exact=True).click()
                     page.locator(".info").nth(3).click()
-                    page.wait_for_selector(".stats-list")
+                    page.wait_for_selector('.stats-list[aria-busy="false"]')
                     page.get_by_text("显示隐藏信息").click()
                     page.wait_for_selector(".revealed")
                     page.wait_for_timeout(200)
@@ -210,6 +261,12 @@ def run(quick=False):
             "issues",
             len(errors),
             flush=True,
+        )
+        print(
+            "board hovers",
+            len(clearance),
+            "min pot/street gap (px)",
+            [round(min(group), 2) for group in zip(*clearance)],
         )
         assert not errors, errors[:12]
 

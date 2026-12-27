@@ -1,0 +1,125 @@
+name: River Club release
+
+on:
+  workflow_dispatch:
+    inputs:
+      delivery:
+        description: "Build only, save a draft, or publish from a matching vX.Y.Z tag"
+        type: choice
+        options: [artifacts, draft, publish]
+        default: artifacts
+        required: true
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: river-club-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DELIVERY: ${{ inputs.delivery || 'artifacts' }}
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUTF8: '1'
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.target }}
+    timeout-minutes: 40
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Windows-x64
+            runner: windows-2025
+          - target: macOS-arm64
+            runner: macos-15
+          - target: macOS-x64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.1'
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.10'
+          enable-cache: false
+      - name: Install from source ZIP, package and play offline
+        run: uv run --no-project --python 3.14.10 python -B -m scripts.ci_release ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-${{ matrix.target }}
+          path: |
+            release/River-Club-v*.zip
+            release/River-Club-v*-SHA256.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  bundle:
+    name: Verify all four ZIPs and combine checksums
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-*
+          path: .review/artifacts
+          digest-mismatch: error
+      - run: python3 -B -m scripts.ci_release collect
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: River-Club-release
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: GitHub Release
+    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.delivery != 'artifacts')
+    runs-on: ubuntu-24.04
+    needs: bundle
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: River-Club-release
+          path: release
+          digest-mismatch: error
+      - name: Create a draft or explicitly publish the matching version
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
+          base="River-Club-$TAG"
+          files=("$base"-{Windows-x64,macOS-arm64,macOS-x64,source}.zip "$base-SHA256.txt")
+          sha256sum --strict --check "$base-SHA256.txt"
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            [[ "$draft" == "true" ]] || { echo "Published releases cannot be replaced"; exit 1; }
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "River Club $TAG" --generate-notes
+          fi
+          if [[ "$DELIVERY" == publish && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            gh release edit "$TAG" --draft=false
+          fi

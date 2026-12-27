@@ -4,6 +4,9 @@ import json
 
 from playwright.sync_api import sync_playwright
 
+from scripts.release_files import version
+from scripts.release_report import SCENES
+
 from .workspace import QA, ROOT
 
 DOCS = ROOT / "docs"
@@ -14,9 +17,13 @@ def verify(page):
     page.wait_for_function(
         "Array.from(document.images).every(img=>img.complete && img.naturalWidth)"
     )
+    assert page.title().startswith(f"River Club v{version()} ·")
+    assert page.locator("h1 small").inner_text().endswith("v" + version())
     assert page.locator(".plate img").count() == 1
+    assert page.locator("#validation figure img").evaluate("e=>e.naturalWidth===1280")
     buttons = page.locator(".tabs button")
-    assert buttons.count() == 11
+    assert buttons.all_inner_texts() == [label for _, label, _ in SCENES]
+    assert page.locator(".plate img").get_attribute("alt") == "河牌行动"
     arena = json.loads(
         (ROOT / "training/reports/arena.json").read_text(encoding="utf8")
     )
@@ -28,7 +35,9 @@ def verify(page):
 
     def measurement(name):
         return json.loads(
-            (DOCS / "measurements" / (name + ".json")).read_text(encoding="utf8")
+            (DOCS / "measurements/experience" / (name + ".json")).read_text(
+                encoding="utf8"
+            )
         )
 
     perf = measurement("edge-runs")

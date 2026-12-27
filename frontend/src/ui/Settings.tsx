@@ -1,28 +1,50 @@
-import { Plus, Check } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Setting, Profile } from "../types";
 import { styles, modes } from "../types";
+import { IconButton } from "./IconButton";
+
+function cpuLabel(index: number, field: "难度" | "风格") {
+  const title = `电脑 ${index + 1} ${field}`;
+  return { title, "aria-label": title };
+}
+
+function PixelDie() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      fill="none"
+    >
+      <path fill="#231633" d="M2 0h12v2h2v12h-2v2H2v-2H0V2h2z" />
+      <path fill="#bc6342" d="M2 1h12v1h1v11h-1v2H2v-1H1V2h1z" />
+      <path fill="#ffcd64" d="M2 1h12v1h1v10h-2v1H2v-1H1V2h1z" />
+      <path fill="#fff2bf" d="M2 1h11v1H2v9H1V2h1z" />
+      <path
+        fill="#49243a"
+        d="M3 3h2v2H3zM11 3h2v2h-2zM7 6h2v2H7zM3 9h2v2H3zM11 9h2v2h-2z"
+      />
+    </svg>
+  );
+}
 
 export function Settings({
   config,
   edit,
-  initial,
   addModel,
   profiles,
-  saveSettings,
 }: {
   config: Setting;
   edit: (v: Setting) => void;
-  initial: Setting;
   addModel: () => void;
   profiles: Profile[];
-  saveSettings: () => void;
 }) {
   const bots = config.bots;
   // A migrated game may use an earlier custom blind outside today's presets.
   const blinds = [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000];
   if (!blinds.includes(config.small)) blinds.push(config.small);
   return (
-    <>
+    <div className="settings-fields">
       <section className="fields">
         <label>
           参与人数
@@ -106,11 +128,11 @@ export function Settings({
           />
         </label>
       </section>
-      <div className="between">
+      <div className="bot-tools">
         <h3>电脑对手</h3>
-        <button
-          className="text"
-          type="button"
+        <IconButton
+          className="randomize"
+          title="全部随机"
           onClick={() =>
             edit({
               ...config,
@@ -119,33 +141,9 @@ export function Settings({
             })
           }
         >
-          全部随机
-        </button>
-        <select
-          className="set-all"
-          aria-label="统一难度"
-          value=""
-          onChange={(e) =>
-            edit({ ...config, bots: bots.map(() => e.target.value) })
-          }
-        >
-          <option value="" disabled>
-            统一难度
-          </option>
-          {Object.keys(modes)
-            .filter((m) => m !== "ai" && m !== "human")
-            .map((m) => (
-              <option key={m} value={m}>
-                {modes[m]}
-              </option>
-            ))}
-          {profiles.map((p) => (
-            <option key={p.id} value={"ai:" + p.id}>
-              AI · {p.name}
-            </option>
-          ))}
-        </select>
-        <button className="text" onClick={addModel}>
+          <PixelDie />
+        </IconButton>
+        <button className="add-model" onClick={addModel}>
           <Plus />
           添加模型
         </button>
@@ -155,7 +153,7 @@ export function Settings({
           <div className="cpu" key={i}>
             <span>CPU 0{i + 1}</span>
             <select
-              aria-label={"电脑 " + (i + 1) + " 难度"}
+              {...cpuLabel(i, "难度")}
               value={m}
               onChange={(e) => {
                 if (e.target.value === "ai") {
@@ -181,7 +179,7 @@ export function Settings({
               <option value="ai">AI · 添加模型…</option>
             </select>
             <select
-              aria-label={"电脑 " + (i + 1) + " 风格"}
+              {...cpuLabel(i, "风格")}
               value={config.styles[i]}
               onChange={(e) =>
                 edit({
@@ -201,13 +199,6 @@ export function Settings({
           </div>
         ))}
       </section>
-      <div className="buttons">
-        <button onClick={() => edit(initial)}>恢复默认</button>
-        <button onClick={saveSettings} className="gold">
-          <Check />
-          保存设置
-        </button>
-      </div>
-    </>
+    </div>
   );
 }

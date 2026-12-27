@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Application, Sprite, Texture } from "pixi.js";
 import { felt, skyline, surface, random } from "./art";
 import { cardUrl, card, Ink } from "./deck";
@@ -23,7 +29,7 @@ export function ImageCard({
 }
 export function Sky() {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     ref.current!.replaceChildren(skyline());
   }, []);
   return <div className="sky" ref={ref} aria-hidden="true" />;

@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
-// This subtree is absent when effects are off. The static skyline is a
-// sibling, so it survives visibility changes and performance reductions.
+// Menu only. Reset parallax before the first frame of a game or replay.
 export function Atmosphere() {
   const [live, setLive] = useState(!document.hidden);
   useEffect(() => {
@@ -15,7 +14,7 @@ export function Atmosphere() {
       reduced.removeEventListener("change", sync);
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!live) return;
     const sky = document.querySelector<HTMLCanvasElement>(".sky canvas");
     if (!sky) return;

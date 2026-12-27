@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Settings2, SlidersHorizontal } from "lucide-react";
+import { Check, Settings2, SlidersHorizontal } from "lucide-react";
 import {
   type Effects,
   type GamePreferences,
@@ -18,6 +18,7 @@ const initial: Setting = {
   styles: Array(5).fill("random"),
 };
 const blank = { name: "", url: "", model: "", key: "" };
+const tabs = ["游戏", "效果", "音效"];
 
 type Feedback = {
   close: () => void;
@@ -110,8 +111,8 @@ export function SettingsDialog({
       busy={busy}
       close={close}
     >
-      <div role="tablist" className="tabs">
-        {["游戏", "效果", "音效"].map((name, i) => (
+      <div role="tablist" className="tabs" aria-label="游戏设置">
+        {tabs.map((name, i) => (
           <button
             key={name}
             role="tab"
@@ -123,24 +124,37 @@ export function SettingsDialog({
           </button>
         ))}
       </div>
-      {tab ? (
-        <PreferencesTab sound={tab === 2} p={prefs} change={change} />
-      ) : server ? (
-        <>
-          {inGame && <small>比赛设置将在下一场新游戏中生效。</small>}
-          <div inert={busy}>
+      <div
+        key={tab}
+        className="settings-panel"
+        role="tabpanel"
+        aria-label={tabs[tab]}
+        inert={busy}
+      >
+        {tab ? (
+          <PreferencesTab sound={tab === 2} p={prefs} change={change} />
+        ) : server ? (
+          <>
             <Settings
-              {...{ config, edit, initial, saveSettings }}
+              {...{ config, edit }}
               addModel={() => showModel(true)}
               profiles={server.profiles}
             />
-          </div>
-        </>
-      ) : (
-        <p role="status">
-          {failed ? "设置读取失败，请重新打开" : "正在读取设置…"}
-        </p>
-      )}
+            <div className="buttons">
+              {inGame && <small>比赛设置将在下一场新游戏中生效。</small>}
+              <button onClick={() => edit(initial)}>恢复默认</button>
+              <button onClick={saveSettings} className="gold">
+                <Check />
+                保存设置
+              </button>
+            </div>
+          </>
+        ) : (
+          <p role="status">
+            {failed ? "设置读取失败，请重新打开" : "正在读取设置…"}
+          </p>
+        )}
+      </div>
     </Dialog>
   );
 }

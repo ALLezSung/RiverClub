@@ -21,10 +21,6 @@
   pointer-events: none;
   z-index: -1;
 }
-.game .night-air {
-  z-index: 0;
-  opacity: 0.64;
-}
 .night-air i {
   position: absolute;
   width: 3px;
@@ -116,7 +112,9 @@
   bottom: auto;
 }
 .rail .flying-chips {
-  width: 2.68cqw;
+  height: 2.9cqw;
+  max-width: 4cqw;
+  object-fit: contain;
   image-rendering: pixelated;
 }
 .rail .cue-label {

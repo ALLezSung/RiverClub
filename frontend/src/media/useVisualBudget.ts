@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { Effects } from "../types";
 
 // A single missed frame (e.g. resizing the window) is not sustained load.
-// Count slow intervals as well as their share of elapsed time. Restore the
-// background only after several steady windows, so it cannot flicker.
+// Count slow intervals as well as their share of elapsed time. Restore table
+// decorations only after several steady windows to avoid flicker.
 export function useVisualBudget(prefs: Effects, atTable: boolean): Effects {
   const [limited, limit] = useState(false);
   const monitor = prefs.decor && atTable;

@@ -26,6 +26,26 @@
   width: 100%;
   filter: drop-shadow(0 0.32cqw 0 #062025af);
 }
+/* The slot remains the hit target even while its card lifts. The reveal
+   timeline owns transform and visibility on the image. */
+@media (hover: hover) and (pointer: fine) {
+  .slots i.filled:hover {
+    z-index: 1;
+  }
+  .slots i.filled:hover img {
+    scale: 1.16;
+    translate: 0 -1.1cqw;
+    filter: drop-shadow(0 0.58cqw 0 #06202591);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .slots img {
+    transition:
+      translate 0.15s,
+      scale 0.15s,
+      filter 0.15s;
+  }
+}
 .playing-card {
   image-rendering: pixelated;
   user-select: none;
@@ -36,21 +56,22 @@
   border-radius: 0.36cqw;
 }
 .table .pools {
-  top: 26%;
+  top: 25.75%;
   display: flex;
   align-items: center;
-  gap: 1.5cqw;
+  gap: 1.3cqw;
 }
 .pot {
   display: flex;
   align-items: center;
-  gap: 0.35cqw;
+  gap: 0.32cqw;
   color: #ffe18a;
   text-shadow: 1px 2px #13383a;
 }
 .pot small {
   display: block;
-  font-size: 1.02cqw;
+  font-size: 1.04cqw;
+  line-height: 1.16;
   font-weight: 800;
   color: #cbe5d6;
   text-align: left;
@@ -64,52 +85,87 @@
     monospace;
   font-variant-numeric: tabular-nums;
 }
+.pot b {
+  display: block;
+}
 .pot:only-child b {
   font-size: 1.88cqw;
+  line-height: 1.14;
 }
 .pools.compact {
   gap: 0.45cqw;
 }
-.pools.compact .chips {
-  display: none;
+.pools.compact .pot {
+  display: grid;
+  grid-template-columns: auto 4.8cqw;
+  justify-items: center;
+  gap: 0 0.17cqw;
+}
+.pools.compact .pot:not(:last-child) {
+  padding-right: 0.45cqw;
+  border-right: 1px solid #efedc14f;
+}
+.pools.compact .pot > div {
+  display: contents;
+}
+.pools.compact .pot small {
+  grid-area: 1/1;
+  letter-spacing: 0;
 }
 .pools.compact .pot b {
-  font-size: 1.14cqw;
-}
-.pools.compact .pot {
-  padding: 0 0.36cqw;
-  border-right: 1px solid #efedc14f;
+  grid-area: 2/1/3/3;
+  font-size: 1.22cqw;
+  line-height: 1.12;
 }
 .chips {
   display: block;
+  flex: none;
+  object-fit: contain;
+  object-position: right center;
   image-rendering: pixelated;
 }
 .chips-pot {
-  width: 6cqw;
+  max-width: 7.65cqw;
+  height: 3.35cqw;
+}
+.pools.compact .chips-pot {
+  grid-area: 1/2;
+  height: 1.82cqw;
+  max-width: 4.8cqw;
 }
 .table .wager {
   display: flex;
   align-items: center;
-  gap: 0.24cqw;
+  gap: 0.2cqw;
+  /* Clear raised outer cards as well as dealer and blind markers. */
+  max-width: 11.15cqw;
   color: #fffad2;
   text-shadow: 0 2px #0a2932;
 }
 .chips-bet {
-  width: 4.3cqw;
-  margin: -1.14cqw -1.08cqw -0.41cqw;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 4.7cqw;
+  height: 1.86cqw;
 }
 .wager b {
+  flex: none;
   font-size: 1.13cqw;
   background: #0c2d33be;
   border-radius: 0.45cqw;
   padding: 0.15cqw 0.38cqw;
 }
 .chips-stack {
-  width: 3.3cqw;
+  max-width: 5.85cqw;
   position: absolute;
-  right: -1.4cqw;
-  top: -1.35cqw;
-  filter: drop-shadow(0 0.18cqw 0.12cqw #0c1529);
+  right: -1.75cqw;
+  bottom: 99%;
+  height: 2.85cqw;
+  object-position: center bottom;
+  filter: drop-shadow(0 0.18cqw 0.08cqw #0c1529);
+}
+.self .chips-stack {
+  height: 2.25cqw;
 }
 .table .tablelegend {
   top: 49%;
@@ -217,13 +273,53 @@
   color: #291f34;
   background: #ffd36c;
 }
-.out {
-  filter: grayscale(0.8);
-  opacity: 0.8;
+.seat.out {
+  background: #281932;
+  border-color: #a15b77;
+  color: #f0cfdb;
 }
-.fold {
+.out .identity b {
+  color: #ff97a0;
+}
+.out .act {
+  color: #ffb5b6;
+  background: #481e38;
+}
+.out .departed {
+  display: flex;
+  align-items: center;
+  gap: 0.65cqw;
+  justify-content: center;
+  font-family: var(--silk);
+  letter-spacing: 0.12em;
+}
+.out .departed::before,
+.out .departed::after {
+  content: "";
+  width: 2.6cqw;
+  height: 0.67cqw;
+  background: repeating-linear-gradient(
+    -55deg,
+    #b55470 0 0.24cqw,
+    transparent 0.24cqw 0.5cqw
+  );
+}
+/* Keep the felt and rail from showing through stack numbers. */
+.seat:is(.fold, .absent) {
+  background: #211e36;
+  color: #c2b8d6;
+  border-color: #655e83;
+}
+.seat:is(.fold, .absent) .identity b {
+  color: #d6c5a4;
+}
+.seat:is(.fold, .absent) .avatar,
+.hole.fold {
   opacity: 0.76;
   filter: saturate(0.58);
+}
+.seat.absent .avatar {
+  filter: grayscale(1);
 }
 .pos {
   position: absolute;
@@ -283,7 +379,7 @@
 }
 .shown:hover {
   scale: 1.65;
-  transform-origin: center top;
+  transform-origin: right top;
   z-index: 5;
 }
 .table .hole {

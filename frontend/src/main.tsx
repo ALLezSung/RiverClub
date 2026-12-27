@@ -16,11 +16,12 @@ import {
 } from "lucide-react";
 import { CardInk, ImageCard, Sky } from "./table/Scene";
 import { SaveList } from "./ui/SaveList";
+import { IconButton } from "./ui/IconButton";
 import { Dialog } from "./ui/Dialog";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { Table } from "./table/Table";
 import { Career } from "./career/Career";
-import { fmt, streets } from "./types";
+import { fmt } from "./types";
 import { useSession } from "./useSession";
 import "@fontsource/press-start-2p/latin-400.css";
 import "@fontsource/silkscreen/latin-400.css";
@@ -45,6 +46,16 @@ function App() {
   const openSettings = () => open("settings");
   const { prefs, receive, change } = usePreferences(fail);
   const sound = !prefs.muted;
+  const audioButton = (
+    <IconButton
+      title={sound ? "关闭音效" : "开启音效"}
+      aria-label="快速静音"
+      aria-pressed={!sound}
+      onClick={() => change({ muted: sound })}
+    >
+      {sound ? <Volume2 /> : <VolumeX />}
+    </IconButton>
+  );
   const [toast, flash] = useState(""),
     [full, fullscreen] = useState(false);
   const timer = useRef(0);
@@ -125,7 +136,7 @@ function App() {
       <Preferences.Provider value={visual}>
         <CardInk.Provider value={prefs.ink}>
           <Sky />
-          {visual.decor && <Atmosphere />}
+          {!g && panel !== "career" && visual.decor && <Atmosphere />}
           {!g && panel === "career" ? (
             <Career close={close} />
           ) : !g ? (
@@ -135,15 +146,8 @@ function App() {
                   <Spade fill="currentColor" size={22} /> RIVER CLUB
                 </span>
                 <div className="row">
-                  <button
-                    className="icon"
-                    title={sound ? "关闭音效" : "开启音效"}
-                    onClick={() => change({ muted: sound })}
-                  >
-                    {sound ? <Volume2 /> : <VolumeX />}
-                  </button>
-                  <button
-                    className="icon"
+                  {audioButton}
+                  <IconButton
                     title="切换全屏"
                     onClick={() =>
                       full
@@ -154,7 +158,7 @@ function App() {
                     }
                   >
                     {full ? <Minimize /> : <Maximize />}
-                  </button>
+                  </IconButton>
                 </div>
               </header>
               <main className="lobby">
@@ -202,12 +206,7 @@ function App() {
                   </button>
                 </nav>
               </main>
-              <footer>
-                <span>
-                  <i /> 本地单机
-                </span>
-                <span>V 0.2.0</span>
-              </footer>
+              <footer>V 0.2.0</footer>
             </>
           ) : (
             <>
@@ -219,8 +218,6 @@ function App() {
                   ["手数", "#" + g.hand],
                   ["盲注", fmt(g.small) + " / " + fmt(g.big)],
                   ["初始筹码", fmt(g.stack)],
-                  ["底池", fmt(g.pot)],
-                  ["阶段", g.done ? "结算" : streets[g.street]],
                 ].map(([k, v]) => (
                   <div key={k} className="metric">
                     <small>{k}</small>
@@ -228,36 +225,26 @@ function App() {
                   </div>
                 ))}
                 <div className="row">
-                  <button
-                    className="icon"
-                    aria-label="快速静音"
-                    onClick={() => change({ muted: sound })}
-                  >
-                    {sound ? <Volume2 /> : <VolumeX />}
-                  </button>
-                  <button
-                    className="icon"
-                    aria-label="游戏设置"
-                    onClick={openSettings}
-                  >
+                  {audioButton}
+                  <IconButton title="游戏设置" onClick={openSettings}>
                     <SlidersHorizontal />
-                  </button>
-                  <button
+                  </IconButton>
+                  <IconButton
+                    title="保存游戏"
                     disabled={busy || s.saving || (s.fast && !g.over)}
                     onClick={() => play("save")}
                   >
                     <Save />
-                    保存游戏
-                  </button>
-                  <button
+                  </IconButton>
+                  <IconButton
+                    title="回到主菜单"
                     disabled={s.saving || busy}
                     onClick={() =>
                       open({ exit: { version: s.version, hand: g.hand } })
                     }
                   >
                     <House />
-                    回到主菜单
-                  </button>
+                  </IconButton>
                 </div>
               </header>
               <Table

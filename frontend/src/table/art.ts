@@ -33,6 +33,42 @@ export function random(seed: number) {
   return () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
+// One shared sprite for every eliminated seat, including the hero.
+export function knockoutAvatar() {
+  const rows = [
+    ".......llllll.......",
+    ".....llwwwwwwll.....",
+    "....lwwwwwwwwwwl....",
+    "...lwwwwwwwwwwwws...",
+    "...lwwwwwwwwwwwws...",
+    "..lwwwwwwwwwwwwwws..",
+    "..lww...wwww...wws..",
+    "..lwp...pwwp...pws..",
+    "..lwp...pwwp...pws..",
+    "..lwwpppwwwwpppwws..",
+    "..swwwwww..wwwwwws..",
+    "...sswwwp..pwwwss...",
+    ".....swwwwwwwws.....",
+    "......swwwwwws......",
+    "......sw.ww.ws......",
+    "......sp.pp.ps......",
+  ];
+  const palette: Record<string, string> = {
+    l: "#fff1ce",
+    w: "#ffc0ac",
+    s: "#d05275",
+    p: "#f17984",
+  };
+  const { el, rect } = surface(20, 20);
+  rect(0, 0, 20, 20, "#2c1027");
+  rows.forEach((row, y) =>
+    [...row].forEach((pixel, x) => {
+      if (pixel !== ".") rect(x, y + 2, 1, 1, palette[pixel]);
+    }),
+  );
+  return el.toDataURL();
+}
+
 export function skyline() {
   const { el, rect, line, grad } = surface(640, 360),
     r = random(1229);

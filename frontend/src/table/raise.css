@@ -1,0 +1,144 @@
+.bar .amount {
+  width: min(35vw, 500px);
+  --gap: clamp(5px, 0.6vw, 10px);
+}
+/* Reserve the widest legal cost so dragging never shifts the rail sideways. */
+.raise-cost {
+  font-variant-numeric: tabular-nums;
+}
+.raise-cost::after {
+  content: attr(data-limit);
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+.raise-presets,
+.raise-adjust {
+  display: grid;
+  gap: var(--gap);
+  align-items: center;
+}
+.raise-presets {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bar .raise-presets button {
+  min-width: 0;
+  font:
+    700 clamp(12px, 1.1vw, 16px) Consolas,
+    Arial,
+    sans-serif;
+  padding: 6px 0 8px;
+}
+.raise-adjust {
+  grid-template-columns: minmax(0, 1fr) max(100px, (100% - 3 * var(--gap)) / 4);
+  margin-top: 6px;
+}
+.raise-adjust input[type="number"] {
+  appearance: textfield;
+  padding: 5px;
+  font:
+    700 16px Consolas,
+    monospace;
+  text-align: center;
+  color: var(--gold);
+}
+.raise-adjust input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.raise-slider {
+  --thumb: 18px;
+  --grip: linear-gradient(
+    90deg,
+    var(--gold) 43%,
+    #d88940 43% 57%,
+    var(--gold) 57%
+  );
+  --bevel: inset 0 -3px #d88940, 0 0 0 2px var(--ink);
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 32px;
+}
+.raise-rail {
+  position: absolute;
+  inset-inline: calc(var(--thumb) / 2);
+  height: 8px;
+  background: #534279;
+  box-shadow:
+    0 0 0 2px #100b20,
+    0 2px 0 2px #352852;
+  pointer-events: none;
+}
+.raise-rail div {
+  height: 100%;
+  background: var(--gold);
+  box-shadow: inset 0 -2px #d88940;
+}
+.raise-rail i {
+  position: absolute;
+  top: 0;
+  margin-left: -1px;
+  width: 2px;
+  height: 100%;
+  background: #190a35a0;
+}
+.raise-slider input {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.raise-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: 21px;
+  background: var(--grip);
+  border: 2px solid #fff1ab;
+  border-radius: 3px;
+  box-shadow: var(--bevel);
+}
+.raise-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: 21px;
+  background: var(--grip);
+  border: 2px solid #fff1ab;
+  border-radius: 3px;
+  box-shadow: var(--bevel);
+}
+.raise-slider input:active {
+  filter: brightness(1.15);
+}
+.raise-slider input:disabled {
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .raise-slider {
+    --grip: ButtonFace;
+  }
+  .raise-rail {
+    border: 1px solid CanvasText;
+  }
+  .raise-rail div {
+    background: Highlight;
+  }
+  .raise-rail i {
+    background: GrayText;
+  }
+}
+@media (max-width: 680px) {
+  .bar .amount {
+    order: -1;
+    width: 94%;
+  }
+}
+@media (max-width: 400px) {
+  /* Leave room for nine-digit Call, Raise and All in amounts on one row. */
+  .bar:has(.amount) .moves button {
+    min-width: 15vw;
+  }
+}

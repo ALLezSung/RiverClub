@@ -238,9 +238,7 @@ dl > div,
 }
 .book-actions {
   padding: 0.3em 0;
-}
-.book-actions small {
-  margin-right: auto;
+  justify-content: flex-end;
 }
 .book-actions a {
   color: #93eed5;
@@ -357,6 +355,9 @@ dl > div,
   font-size: 0.9em;
 }
 .heatmap {
+  --loss: #b6375b;
+  --low: #29213f;
+  --high: #0c7664;
   display: flex;
   gap: 3.4%;
   height: 100%;
@@ -364,6 +365,14 @@ dl > div,
   align-items: center;
   min-height: 400px;
   container-type: size;
+}
+.heatmap[data-mode="vpip"] {
+  --low: #261844;
+  --high: #7342c7;
+}
+.heatmap[data-mode="wins"] {
+  --low: #132641;
+  --high: #0878a1;
 }
 .matrix {
   width: min(59cqw, 98cqh);
@@ -386,7 +395,7 @@ dl > div,
   color: #b7b4c6;
   background: #3b394b;
 }
-.matrix .current {
+.matrix [aria-selected="true"] {
   outline: 2px solid #ffdf8e;
   z-index: 1;
 }
@@ -395,7 +404,17 @@ dl > div,
   max-width: 32em;
 }
 .hand-detail .segmented {
-  gap: 0.36em;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55em;
+  padding-top: 0;
+}
+.hand-detail .selected dt {
+  color: #ffdf8e;
+  font-weight: bold;
+}
+.hand-detail dl {
+  margin-bottom: 0;
 }
 .hand-detail strong {
   display: block;
@@ -414,11 +433,43 @@ dl > div,
 .gradient i {
   flex: 1;
   height: 0.6em;
-  background: linear-gradient(to right, #261844, #7342c7);
+  background: linear-gradient(to right, var(--low), var(--high));
   border-radius: 2px;
 }
 .gradient i.money {
-  background: linear-gradient(to right, #d2436a, #262039, #3ab59e);
+  background: linear-gradient(to right, var(--loss), var(--low), var(--high));
+}
+@media (max-width: 660px) {
+  .profile-page .vault {
+    padding: 1em;
+  }
+  .book-head > span,
+  .vault .tabs svg {
+    display: none;
+  }
+  .vault .tabs {
+    gap: 0.4em;
+  }
+  .vault .tabs button {
+    padding-inline: 0.22em;
+    font-size: 0.96em;
+  }
+  .book-content {
+    scrollbar-gutter: auto;
+  }
+  .heatmap {
+    container-type: inline-size;
+    height: auto;
+    flex-direction: column;
+    gap: 1.2em;
+  }
+  .matrix,
+  .hand-detail {
+    width: min(98cqw, 400px);
+  }
+  .matrix > div {
+    font-size: min(3.4cqw, 13px);
+  }
 }
 .hand-detail dl > div,
 .review-notes dl > div {

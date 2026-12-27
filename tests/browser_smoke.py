@@ -13,7 +13,7 @@ def exercise(page, session, url):
     page.goto(url)
 
     def click(label):
-        page.get_by_text(label, exact=True).first.click()
+        page.get_by_role("button", name=label, exact=True).first.click()
 
     def snap(name):
         if os.getenv("RIVER_QA"):
@@ -86,7 +86,7 @@ def exercise(page, session, url):
         if page.locator(".result").count():
             click("下一手")
         elif page.locator(".amount").count():
-            click("MAX")
+            page.get_by_label("下注滑块").press("End")
             page.locator(".move.gold").click()
             click("取消")
             click("MIN")

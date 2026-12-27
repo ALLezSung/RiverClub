@@ -86,9 +86,11 @@ def run():
         page.locator(".rail .confetti").first.wait_for(state="detached")
         assert page.locator(".app.decor.shake").count() == 1
         page.emulate_media(reduced_motion="no-preference")
-        page.locator(".night-air").wait_for()
         page.locator(".end").wait_for()
+        assert not page.locator(".night-air").count()
         assert page.locator(".confetti").count() == 0
+        page.locator(".end .wide").click()
+        page.locator(".home .night-air").wait_for()
         assert not errors, errors
         print(
             "Visible-window blur/focus, delayed cross-street skip, live reduced motion OK"

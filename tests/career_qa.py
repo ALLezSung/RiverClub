@@ -9,6 +9,7 @@ from backend.poker.engine.settings import STYLES
 
 from .edge import browser_game
 from .presentation_qa import HeadsUp
+from .scenarios import royal_table
 from .workspace import QA, SIZES
 
 
@@ -56,7 +57,7 @@ class WithBook(HeadsUp):
 
 BOUNDS = """()=>{
  const issues=[]
- for(const node of document.querySelectorAll('.book-head button,.vault .tabs button,.review-head button,.review-controls button,.review-controls input,.seat,.table .hole,.backs,.slots,.bar,.matrix,.hand-detail,.review-notes')){
+ for(const node of document.querySelectorAll('.book-head button,.vault .tabs button,.review-head button,.review-controls button,.review-controls input,.seat,.table .hole,.backs,.slots,.bar,.matrix,.hand-detail,.hand-detail button,.review-notes')){
     const r=node.getBoundingClientRect()
     if(r.x<0||r.y<0||r.right>innerWidth+1||r.bottom>innerHeight+1)issues.push('overflow '+node.className)
     if(node.matches('input,button')&&!node.disabled&&!node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))issues.push('occluded '+node.innerText)
@@ -68,6 +69,74 @@ BOUNDS = """()=>{
  if(document.querySelector('.book-content')?.scrollWidth>document.querySelector('.book-content')?.clientWidth+1)issues.push('horizontal')
  return issues
 }"""
+
+
+def check_heatmap(page, rows):
+    def cell(key):
+        return page.get_by_role("gridcell", name=key, exact=True)
+
+    def color(node):
+        return node.evaluate("el => getComputedStyle(el).backgroundColor")
+
+    details = page.locator(".hand-detail")
+    assert details.locator("button").count() == 4
+    assert "上三角" not in details.inner_text()
+    cell("ATo").focus()
+    page.keyboard.press("ArrowRight")
+    assert details.locator("strong").inner_text() == "KTo"
+    page.keyboard.press("Tab")
+    assert details.locator("button").first.evaluate(
+        "el => el === document.activeElement"
+    )
+    hand = cell("JJ")
+    hand.hover()
+    vpip_color = color(hand)
+    for mode in ["平均收益", "总收益", "主动入池率", "每手牌胜率"]:
+        button = details.get_by_role("button", name=mode, exact=True)
+        button.click()
+        assert button.get_attribute("aria-pressed") == "true"
+        assert details.locator("strong").inner_text() == "JJ"
+    assert color(hand) != vpip_color
+    assert details.locator(".gradient span").all_inner_texts() == ["0%", "100%"]
+    value = details.locator(".selected dd")
+    # Distinguish zero wins, a perfect record, and a missing sample.
+    colors = set()
+    for target in (0, 1):
+        code = next(k for k, r in rows.items() if r["wins"] == target * r["n"])
+        cell(code).hover()
+        count = rows[code]["n"]
+        assert value.inner_text() == f"{100 * target}.0% ({target * count}/{count})"
+        colors.add(color(cell(code)))
+    unseen = page.locator(".unseen").first
+    unseen.hover()
+    assert value.inner_text() == "—"
+    assert len(colors | {color(unseen)}) == 3
+    hand.hover()
+    row = rows["JJ"]
+    assert row["wins"] != row["vpip"]
+    assert (
+        value.inner_text()
+        == f"{100 * row['wins'] / row['n']:.1f}% ({row['wins']}/{row['n']})"
+    )
+    page.mouse.move(4, 4)
+
+
+def check_split_result(page, journal):
+    # Three identical starting hands. The royal flush splits the whole pot,
+    # the opponent folds once, and our fold also counts in the denominator.
+    for i, actions in enumerate([("allin", "call"), ("allin", "fold"), ("fold",)]):
+        game = royal_table(2)
+        for action in actions:
+            game.act(action)
+        result = Result.from_game(game)
+        assert result.net == (0, 200, -100)[i]
+        journal.record(f"split{i}", "", result)
+    page.get_by_text("玩家档案", exact=True).click()
+    page.get_by_role("tab", name="起手牌").click()
+    page.get_by_role("button", name="每手牌胜率").click()
+    assert page.locator(".dealt").count() == 1
+    assert page.locator(".hand-detail .selected dd").inner_text() == "33.3% (1/3)"
+    page.get_by_role("button", name="主菜单").click()
 
 
 def run():
@@ -110,14 +179,19 @@ def run():
         click("玩家档案")
         page.wait_for_selector(".overview")
         assert "241" in page.locator(".overview").inner_text()
+        assert "统计只保存在本机" not in page.locator(".overview").inner_text()
         sizes("career")
         click("行为分析")
         click("翻前")
+        assert "含补小盲" not in page.locator(".behavior").inner_text()
+        assert "含短码加注" not in page.locator(".behavior").inner_text()
         snap("behavior")
         click("翻后")
         assert "W$SD" in page.locator(".behavior").inner_text()
         click("下注偏好")
+        assert "含跟到全下" not in page.locator(".behavior").inner_text()
         click("位置与深度")
+        assert "边界归较低档" not in page.locator(".behavior").inner_text()
         click("手牌与摊牌")
         snap("groups")
         click("起手牌")
@@ -125,12 +199,13 @@ def run():
         assert (
             page.locator(".unseen").count() > 0 and page.locator(".dealt").count() > 70
         )
-        assert page.locator(".heatmap button").count() == 3
-        for mode in ["平均收益", "总收益", "主动入池率"]:
-            page.get_by_role("button", name=mode, exact=True).click()
-        page.locator('[aria-label="ATo"]').hover()
-        assert page.locator(".hand-detail strong").inner_text() == "ATo"
+        check_heatmap(page, session.store.journal.stats()["cards"])
         sizes("heatmap")
+        page.set_viewport_size(dict(width=390, height=720))
+        assert page.locator(".book-content").evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        )
+        page.set_viewport_size(dict(width=1280, height=720))
         click("历史对局")
         page.wait_for_selector(".saved-hand")
         assert page.locator(".saved-hand").count() == 2
@@ -186,6 +261,10 @@ def run():
         click("确认清空")
         page.wait_for_selector("article[role=alertdialog]", state="detached")
         assert session.store.journal.stats()["totals"]["hands"] == 0
+        click("起手牌")
+        page.get_by_role("button", name="每手牌胜率").click()
+        assert page.locator(".unseen").count() == 169
+        assert page.locator(".hand-detail dd").all_inner_texts() == ["—"] * 4
         click("历史对局")
         page.get_by_text("最后的单挑").wait_for()
         assert len(session.store.journal.recent()["items"]) == 2
@@ -211,6 +290,7 @@ def run():
         assert page.locator(".saved-hand").count() == 1
         click("主菜单")
         page.wait_for_selector("nav")
+        check_split_result(page, journal)
         # Aggregates and individual replays are independent resources.
         page.route(
             "**/api/career",
@@ -244,7 +324,8 @@ def run():
         click("主菜单")
         assert not errors, errors
         print(
-            "Career, stats, matrix, last-hand star, rename, all replay controls, CSV and clear passed. 3x6 viewport checks."
+            "Career, stats, 4 heatmap modes including split pots, last-hand star, rename, "
+            "replay, CSV and clear passed. 3x6 desktop checks and narrow heatmap."
         )
 
 

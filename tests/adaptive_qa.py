@@ -83,13 +83,15 @@ def run():
         page.evaluate("slowQA=false")
         page.wait_for_timeout(800)
         assert page.locator(".app.limited").is_visible()
-        page.locator(".app.decor .night-air").wait_for()
+        page.locator(".app.game.decor").wait_for()
+        assert not page.locator(".night-air").count()
         assert not page.locator(".rail>*,.counter").count()
         assert session.version == original and not errors and not writes, (
             errors,
             writes,
         )
         leave(page)
+        page.locator(".app.home.decor .night-air").wait_for()
         print(
             "Frame pressure: reduced decorations, correct seven awards, automatic recovery and zero preference writes."
         )

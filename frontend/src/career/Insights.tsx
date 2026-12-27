@@ -77,7 +77,6 @@ export function Overview({ book, clear }: { book: Book; clear: () => void }) {
         </div>
       </section>
       <div className="book-actions">
-        <small>统计只保存在本机。净收益按每手当时的大盲换算。</small>
         <a className="export" href="/api/career.csv" download>
           <ArrowDownToLine />
           导出 CSV
@@ -271,7 +270,7 @@ export function Behavior({ book: b }: { book: Book }) {
             ]}
           />
           <Split
-            label="有效筹码 · BB（边界归较低档）"
+            label="有效筹码 · BB"
             rows={b.by_depth}
             order={["≤10", "10–20", "20–40", "40–80", "80–150", ">150"]}
           />

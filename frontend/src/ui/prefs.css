@@ -1,20 +1,31 @@
 article.settings {
-  width: min(94vw, 760px);
-  padding: 20px 26px;
+  /* Keep the heading and tabs anchored even while loading or scrolling. */
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  font-size: clamp(15px, min(1.3vw, 1.92dvh), 30px);
+  width: min(94vw, 50em, 100vw - 30px);
+  height: min(92dvh, 41.5em, 100dvh - 30px);
+  padding: 1.3em 1.75em;
 }
 .settings h2 {
-  margin-bottom: 14px;
-  padding-bottom: 12px;
+  margin-bottom: 0.65em;
+  padding-bottom: 0.55em;
+  font-size: 1.44em;
+}
+.settings h2 .icon {
+  font-size: 0.7em;
+  width: 2.25em;
+  height: 2.25em;
 }
 .tabs {
   display: flex;
   gap: 9px;
-  margin: 0 0 18px;
+  margin: 0 0 1.1em;
 }
 .tabs button {
   flex: 1;
-  padding: 7px 12px 10px;
-  font-size: 15px;
+  padding: 0.5em 0.8em 0.68em;
+  font-size: 1em;
 }
 .tabs [aria-selected="true"],
 .option [aria-checked="true"] {
@@ -25,63 +36,211 @@ article.settings {
     inset 0 -4px #398e80,
     0 3px #15112a;
 }
-.settings .fields label {
-  margin-bottom: 10px;
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.settings-fields,
+.options {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Leave room for focus outlines on both sides of the scrollport. */
+  margin: -7px;
+  padding: 7px;
+}
+.settings label {
+  min-width: 0;
+  margin: 0;
+}
+.settings :is(input:not([type="range"]), select) {
+  font-size: 1em;
+  height: 2.55em;
+  padding: 0 0.66em;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.7em 1em;
+}
+.fields label {
+  grid-column: span 2;
+  gap: 0.32em;
+  font-size: 1em;
+}
+.fields label:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.bot-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin: 0.9em 0 0.65em;
+}
+.bot-tools h3 {
+  font-size: 1.16em;
+}
+.randomize {
+  width: 2.4em;
+  height: 2.4em;
+  padding: 0 0 0.18em;
+}
+.randomize svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+.add-model {
+  margin-left: auto;
+  padding: 0.46em 0.25em;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: #c7b6ff;
+  font-size: 0.96em;
+}
+.bots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.56em 1.3em;
+}
+.cpu {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: center;
+  gap: 0.42em;
+}
+.cpu:only-child {
+  grid-column: 1 / -1;
+}
+.cpu span {
+  font: 1em var(--silk);
+  white-space: nowrap;
 }
 .settings .buttons {
-  margin-top: 15px;
-  padding-top: 14px;
+  margin-top: 0.9em;
+  padding-top: 0.88em;
+  flex-wrap: wrap;
+}
+.settings .buttons small {
+  margin-right: auto;
+  font-size: 0.86em;
+}
+.settings .buttons button {
+  padding: 0.62em 1.18em 0.84em;
+}
+.options {
+  display: grid;
+  grid-auto-rows: minmax(4.4em, 1fr);
+  gap: 0.85em;
 }
 .option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
-  padding: 10px 15px;
+  gap: 1em;
+  padding: 0.7em 1.3em;
   background: #1a1530;
   border-radius: 5px;
   font-weight: bold;
-  font-size: 16px;
+  font-size: 1.08em;
+  white-space: nowrap;
 }
 .option select {
   width: 48%;
 }
 .option button {
-  width: 86px;
-  font-size: 14px;
-  padding-block: 6px 9px;
+  width: 6em;
+  font-size: 0.9em;
+  padding-block: 0.46em 0.67em;
 }
-.option input[type="range"] {
-  flex: 1;
-  max-width: 64%;
+.volume {
+  display: grid;
+  grid-template-columns: max(4.2em, 15%) minmax(0, 1fr) 3.2em;
+}
+.volume input {
+  margin: 0;
   cursor: pointer;
 }
-.option b {
-  min-width: 52px;
+.volume b {
   text-align: right;
   color: #ffdb92;
 }
-.settings .bots select {
-  font-size: 15px;
-}
-@media (max-height: 770px) {
-  .settings .fields input,
-  .settings .fields select,
-  .settings .bots select {
-    padding-block: 6px;
-  }
-  .settings .between {
-    padding: 2px 0 8px;
-  }
-  .settings .buttons button {
-    font-size: 15px;
-  }
-  .settings .bots {
-    gap: 6px 14px;
+/* The settings panel grows wider than a standard dialog on large displays. */
+@media (min-width: 1120px) {
+  .app:has(article.settings) .toast {
+    max-width: min(320px, 14vw);
   }
 }
-.hud .icon {
-  padding: 0 0 3px;
-  width: clamp(32px, 3.2vw, 64px);
-  height: clamp(32px, 3.2vw, 64px);
+/* Without a side gutter, keep one or two lines free above both dialogs.
+   A validation message must not cover a control or move the active form. */
+@media (width < 1120px) {
+  .shade:has(> .settings, > .model) {
+    grid-template-rows: minmax(0, 1fr);
+    padding-top: 44px;
+  }
+  article:is(.settings, .model) {
+    max-height: 100%;
+  }
+  .app:has(article.settings, article.model) .toast {
+    top: 4px;
+    bottom: auto;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 4px 10px;
+    font-size: 14px;
+    line-height: 1.25;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 430px) {
+  .shade:has(> .settings, > .model) {
+    padding-top: 62px;
+  }
+}
+@media (max-width: 700px) {
+  article.settings {
+    padding: 1em;
+  }
+  .bots {
+    grid-template-columns: 1fr;
+  }
+  .option {
+    padding-inline: 0.8em;
+    gap: 0.6em;
+  }
+}
+@media (max-width: 500px) {
+  article.model {
+    max-width: calc(100vw - 30px);
+  }
+  .fields label {
+    grid-column: span 3;
+  }
+  .fields label:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .settings .buttons small {
+    width: 100%;
+  }
+  .settings .buttons {
+    gap: 0.65em;
+  }
+  .option {
+    font-size: 1em;
+  }
+}
+@media (max-height: 560px) {
+  article.settings {
+    padding-block: 0.86em;
+  }
+  .settings h2 {
+    margin-bottom: 0.42em;
+    padding-bottom: 0.36em;
+  }
+  .settings .buttons {
+    padding-top: 0.55em;
+    margin-top: 0.55em;
+  }
 }

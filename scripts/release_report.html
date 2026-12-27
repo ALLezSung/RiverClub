@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>River Club v0.2 · 代码审查、验收与策略评估</title>
+<title>River Club v${version} · 体验优化、验收与策略评估</title>
 <style>
 :root{color-scheme:dark;--felt:#101124;--deep:#090b1a;--type:#f5f1e8;--faint:#c0bfd8;--line:#343852;--mint:#6ce2bd;--gold:#ffcf72;--code:Consolas,monospace}
 *{box-sizing:border-box}
@@ -105,10 +105,10 @@ footer a{color:var(--gold)}
 <main class="wrap">
 <section id="start">
 <div class="intro">
-<div><div class="kicker">Code review &nbsp;/&nbsp; Windows x64</div>
-<h1><small>RIVER CLUB　v0.2</small>霓虹德州</h1>
-<p>本次审查修正了短码跟注赔率、存档恢复与统计分母。换座对照中，新策略在六人桌和八人桌的平均名次更靠前，单挑差异仍不明确。</p>
-<a class="tag" href="#audit">查看逐项审查与修复 ↓</a></div>
+<div><div class="kicker">Table update &nbsp;/&nbsp; Windows x64</div>
+<h1><small>RIVER CLUB　v${version}</small>霓虹德州</h1>
+<p>悬停放大公共牌，滑块靠近大盲倍数时自动吸附。牌桌显示所有非零面额，档案可按起手牌查看胜率。</p>
+<a class="tag" href="#validation">查看交互对比与性能实测 ↓</a></div>
 <a href="#gallery" class="plate" aria-label="查看牌面和牌桌截图"></a>
 </div>
 <div class="metrics">
@@ -134,7 +134,10 @@ $forest
 <div class="reading">$audit</div>
 </article>
 <article class="block" id="validation">
-<div class="kicker">04 / Verification</div><h2>本机验收记录</h2>
+<div class="kicker">04 / Verification</div><h2>本次体验优化与实测</h2>
+<figure><img src="$prototypes" width="1280" alt="筹码、公共牌悬停、淘汰标识和下注滑块的原型对照"></figure>
+<div class="reading">$experience</div>
+<h2>优化前的 v0.2 验收记录</h2>
 <div class="reading">$sections</div>
 </article>
 <article class="block" id="strategies">
@@ -145,7 +148,7 @@ $forest
 <div class="kicker">06 / Credits</div><h2>美术、声音与许可</h2>
 <div class="reading">$media</div>
 </article>
-<footer><span>River Club v0.2　·　完整源码、统计口径和原始评估数据随项目提供</span><a href="#start">回到顶部 ↑</a></footer>
+<footer><span>River Club v${version}　·　完整源码、统计口径和原始评估数据随项目提供</span><a href="#start">回到顶部 ↑</a></footer>
 </main>
 <script>
 const buttons=Array.from(document.querySelectorAll('.tabs button'));

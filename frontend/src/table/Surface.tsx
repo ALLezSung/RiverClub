@@ -2,10 +2,12 @@ import { Fragment } from "react";
 import { Info } from "lucide-react";
 import { fmt, Game, streets } from "../types";
 import { avatar, ImageCard, Scene } from "./Scene";
+import { knockoutAvatar } from "./art";
 import { Chips } from "./Chips";
 import "./surface.css";
 
 const icons = Array.from({ length: 8 }, (_, i) => avatar(i));
+const knockedOut = knockoutAvatar();
 const spots: Record<number, number[][]> = {
   2: [[50, 4.5]],
   3: [
@@ -55,7 +57,7 @@ export function betPoint(n: number, i: number) {
   const [x, y] = seatPoint(n, i);
   if (!i) return [30, 77];
   if (y < 12) return [x, y + 13.5];
-  return [x < 50 ? 22.5 : 77.5, y < 40 ? 32 : 66];
+  return [x < 50 ? 23.1 : 76.9, y < 40 ? 32 : 66];
 }
 function at([x, y]: number[]) {
   return { left: x + "%", top: y + "%" };
@@ -130,11 +132,12 @@ export function Surface({
             : g.done
               ? (g.show ? "摊牌结束" : "本手结束") +
                 (g.pots.length > 1 ? " · " + g.pots.length + " 个底池" : "")
-              : streets[g.street] + " · " + g.nbet + "/5 BET"}
+              : streets[g.street]}
       </div>
       {g.seats.map((v, i) => {
         const turn = g.actor === i,
-          out = !!v.rank,
+          out = v.rank > 0,
+          absent = v.rank < 0,
           equity = g.equity?.shares[i];
         return (
           <Fragment key={i}>
@@ -152,7 +155,7 @@ export function Surface({
               className={[
                 "seat",
                 turn && "active",
-                out ? "out" : v.folded && "fold",
+                absent ? "absent" : out ? "out" : v.folded && "fold",
                 i === 0 && "self",
                 v.won > 0 && "win",
               ]
@@ -173,7 +176,11 @@ export function Surface({
                 </div>
               )}
               <div className="identity">
-                <img className="avatar" src={icons[i]} alt="" />
+                <img
+                  className="avatar"
+                  src={out ? knockedOut : icons[i]}
+                  alt=""
+                />
                 <div>
                   <strong>
                     {v.name}
@@ -192,11 +199,11 @@ export function Surface({
                     ) : null}
                   </strong>
                   <b>
-                    {out
-                      ? v.rank < 0
-                        ? "未参与"
-                        : "淘汰 · #" + v.rank
-                      : fmt(v.chips)}
+                    {absent
+                      ? "未参与"
+                      : out
+                        ? "淘汰 · #" + v.rank
+                        : fmt(v.chips)}
                   </b>
                 </div>
               </div>
@@ -219,8 +226,10 @@ export function Surface({
                   "+" + fmt(v.won) + " " + v.label
                 ) : v.label && !v.folded && g.show ? (
                   v.label
+                ) : absent ? (
+                  "—"
                 ) : out ? (
-                  "OUT"
+                  <span className="departed">OUT</span>
                 ) : turn ? (
                   i ? (
                     "思考中…"
@@ -235,7 +244,9 @@ export function Surface({
               {(i === g.sb || i === g.bb) && (
                 <i className="pos blind">{i === g.sb ? "SB" : "BB"}</i>
               )}
-              {!out && v.chips > 0 && <Chips kind="stack" amount={v.chips} />}
+              {!v.rank && v.chips > 0 && (
+                <Chips kind="stack" amount={v.chips} />
+              )}
             </div>
           </Fragment>
         );

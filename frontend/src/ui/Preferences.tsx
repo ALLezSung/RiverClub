@@ -116,7 +116,7 @@ export function PreferencesTab({
               ["ui", "UI 音效"],
             ] as const
           ).map(([k, text]) => (
-            <label className="option" key={k}>
+            <label className="option volume" key={k}>
               {text}
               <input
                 aria-label={text}
@@ -182,9 +182,6 @@ export function PreferencesTab({
           />
         </>
       )}
-      <small>
-        更改即时生效并自动保存{sound ? "" : "，动画速度不改变电脑思考时限"}。
-      </small>
     </section>
   );
 }

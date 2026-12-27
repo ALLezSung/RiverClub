@@ -83,7 +83,7 @@ def run():
         page.goto(url)
 
         def click(text):
-            page.get_by_text(text, exact=True).first.click()
+            page.get_by_role("button", name=text, exact=True).first.click()
 
         def leave():
             click("回到主菜单")

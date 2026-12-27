@@ -1,7 +1,7 @@
 import type { Game } from "../types";
 import { fmt } from "../types";
 import { Clock } from "./clock";
-import { breakdown, token } from "../table/Chips";
+import { breakdown, paintChips } from "../table/chipArt";
 import { seatPoint } from "../table/Surface";
 import { cardUrl, Ink } from "../table/deck";
 import { mixer } from "./mixer";
@@ -19,7 +19,7 @@ function pin(el: HTMLElement, [x, y]: Point) {
 export class Stage {
   readonly clock = new Clock();
   private counters = new Map<number, HTMLSpanElement>();
-  private destinations = new Map<number, Point>();
+  private destinations = new Map<string, Point>();
   readonly table: HTMLElement;
   constructor(
     readonly rail: HTMLDivElement,
@@ -35,20 +35,35 @@ export class Stage {
   seat(i: number) {
     return seatPoint(this.g.seats.length, i);
   }
+  // Compact pots put the chips beside the label. Measure each destination
+  // once per batch and keep all positions in table coordinates.
+  private chipPoint(selector: string, fallback: Point) {
+    const saved = this.destinations.get(selector);
+    if (saved) return saved;
+    const el = this.query(selector);
+    let point = fallback;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const t = this.table.getBoundingClientRect();
+      if (t.width && t.height)
+        point = [
+          (100 * (r.x + r.width / 2 - t.x)) / t.width,
+          (100 * (r.y + r.height / 2 - t.y)) / t.height,
+        ];
+    }
+    this.destinations.set(selector, point);
+    return point;
+  }
   stack(i: number) {
     const [x, y] = this.seat(i);
-    return [x + 7.25, y - 7.2];
+    // An all-in winner has no stack on screen before the first award.
+    return this.chipPoint(`[data-seat="${i}"] .chips-stack`, [
+      x + 7.25,
+      y - 10,
+    ]);
   }
   pool(i: number) {
-    const saved = this.destinations.get(i);
-    if (saved) return saved;
-    const el = this.query('[data-pool="' + i + '"]');
-    if (!el) return [50, 26];
-    const r = el.getBoundingClientRect(),
-      t = this.table.getBoundingClientRect();
-    const point = [(100 * (r.x + r.width / 2 - t.x)) / t.width, 26];
-    this.destinations.set(i, point);
-    return point;
+    return this.chipPoint(`[data-pool="${i}"] .chips-pot`, [50, 25.75]);
   }
   sound(t: number, ...args: Parameters<typeof mixer.hit>) {
     this.clock.sound(t, () => mixer.hit(...args));
@@ -124,14 +139,9 @@ export class Stage {
   }
   coins(from: Point, to: Point, amount: number, t: number, ms = 280) {
     if (!amount) return;
-    const first = breakdown(amount)[0];
     const c = document.createElement("canvas");
-    c.width = 48;
-    c.height = 56;
     c.className = "flying-chips";
-    const ctx = c.getContext("2d")!;
-    for (let j = 0; j < Math.min(first.count, 5); j++)
-      ctx.drawImage(token(first.value), 0, 24 - j * 6);
+    paintChips(c, breakdown(amount));
     this.sprite(c, from, to, t, ms, 0.62, 18);
   }
   banner(msg: string, t: number, ms: number, style = "") {

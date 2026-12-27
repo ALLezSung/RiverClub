@@ -10,6 +10,8 @@ import {
   Timer,
 } from "lucide-react";
 import { ModalLayer } from "../ui/Dialog";
+import { RaiseAmount } from "./RaiseAmount";
+import { IconButton } from "../ui/IconButton";
 import { SeatInfo } from "./SeatInfo";
 import { Game, State, fmt, streets } from "../types";
 import type { PlayFn } from "../types";
@@ -206,13 +208,9 @@ export function Table({
           <article role="dialog" aria-modal="true" aria-label="行动记录">
             <h2>
               第 {g.hand} 手
-              <button
-                aria-label="关闭行动记录"
-                className="icon"
-                onClick={() => show(false)}
-              >
+              <IconButton title="关闭行动记录" onClick={() => show(false)}>
                 <X />
-              </button>
+              </IconButton>
             </h2>
             <div className="history">
               {g.events.map(([st, i, a, n], k) => (
@@ -244,13 +242,9 @@ export function Table({
             <h2>
               <Trophy />
               {g.over ? "比赛结束" : "本局出局"}
-              <button
-                aria-label="关闭排名"
-                className="icon"
-                onClick={() => hide(true)}
-              >
+              <IconButton title="关闭排名" onClick={() => hide(true)}>
                 <X />
-              </button>
+              </IconButton>
             </h2>
             <center>
               <h1>{!me.rank ? "你赢得了冠军！" : "最终排名 #" + me.rank}</h1>
@@ -301,8 +295,6 @@ function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
     [ask, confirm] = useState(false);
   const action = (a: string) =>
     play("act", { action: a, to: a === "raise" ? to : 0 });
-  const amount = (f: number) =>
-    Math.min(max, Math.max(min, g.top + Math.round((g.pot + l.call) * f)));
   const inputOK = Number.isInteger(to) && to >= min && to <= max;
   return (
     <>
@@ -338,50 +330,26 @@ function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
       </div>
       {min > 0 && (
         <>
-          <div className="amount">
-            <div>
-              {[
-                ["MIN", min],
-                ["½ POT", amount(0.5)],
-                ["¾ POT", amount(0.75)],
-                ["POT", amount(1)],
-                ["MAX", max],
-              ].map(([k, v]) => (
-                <button
-                  key={k}
-                  onClick={() => change(+v)}
-                  title={"加到 " + fmt(+v)}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-            <div>
-              <input
-                aria-label="下注滑块"
-                type="range"
-                min={min}
-                max={max}
-                value={to}
-                onChange={(e) => change(+e.target.value)}
-              />
-              <input
-                aria-label="目标总额"
-                type="number"
-                min={min}
-                max={max}
-                value={to || ""}
-                onChange={(e) => change(+e.target.value)}
-              />
-            </div>
-          </div>
+          <RaiseAmount
+            min={min}
+            max={max}
+            big={g.big}
+            top={g.top}
+            calledPot={g.pot + l.call}
+            value={to}
+            change={change}
+            busy={busy}
+          />
           <button
             className="gold move"
             disabled={!inputOK || busy}
             onClick={() => (to === max ? confirm(true) : action("raise"))}
           >
             {g.top ? "Raise" : "Bet"}
-            <small>
+            <small
+              className="raise-cost"
+              data-limit={"投入 " + fmt(g.seats[0].chips)}
+            >
               {inputOK ? "投入 " + fmt(to - g.seats[0].bet) : "无效金额"}
             </small>
           </button>

@@ -3,6 +3,15 @@
 /.backup/
 /.review/
 /release/
+# 本机导出的代表性截图。Git 内的离线验收报告已嵌入画廊。
+/docs/screenshots/*.png
+# 防止手动复制或解压发行包时误收录成品
+/River-Club-v*-Windows-x64.zip
+/River-Club-v*-macOS-arm64.zip
+/River-Club-v*-macOS-x64.zip
+/River-Club-v*-source.zip
+/River-Club-v*-SHA256.txt
+/River-Club/
 /runtime/
 /frontend/dist/
 

@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
+import { IconButton } from "./IconButton";
 
 // Keep Tab inside the topmost overlay, including a raised all-in confirmation
 // or a ranking dialog that appeared while the game settings were open.
@@ -94,14 +95,9 @@ export function Dialog({
         <h2 id={id}>
           {icon}
           {title}
-          <button
-            className="icon"
-            disabled={busy}
-            aria-label="关闭"
-            onClick={close}
-          >
+          <IconButton title="关闭" disabled={busy} onClick={close}>
             <X />
-          </button>
+          </IconButton>
         </h2>
         {children}
       </article>

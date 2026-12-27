@@ -12,14 +12,26 @@ from html import escape
 from pathlib import Path
 from string import Template
 
+if __package__:
+    from .release_files import version
+else:
+    from release_files import version
+
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs"
+RUN = DOC / "measurements/experience"
 SCENES = [
+    (
+        "river-1280",
+        "河牌行动",
+        "两手真实规则对局。Ivy 上一手出局，Ace 与 Moss 本手弃牌。悬停黑桃 Q 可放大牌面。",
+    ),
     (
         "stress-8-1280",
         "八人牌桌",
         "1280 × 720 · 长金额、三池、加注面板和四色牌。为检查排版而构造的拥挤局面。",
     ),
+    ("royal-8-1280", "七个底池", "八人平分主池和六个边池，每个池都保留筹码和数字。"),
     ("main-menu", "主菜单", "本地新游戏、存档、玩家档案和游戏设置。"),
     (
         "deck-classic",
@@ -35,7 +47,11 @@ SCENES = [
         "刻意构造的皇家同花顺公牌，八人分配七个底池，检验多次平分。",
     ),
     ("career1280", "生涯总览", "测试库中的累计结果，不含任何真实玩家数据。"),
-    ("heatmap1280", "起手牌", "同一矩阵可以切换主动入池率、平均收益和总收益。"),
+    (
+        "heatmap1280",
+        "起手牌",
+        "四种视图保持选中同一手牌。图中 JJ 共参与 4 手，其中 1 手净盈利，每手牌胜率为 25%。",
+    ),
     (
         "omniscient1280",
         "收藏复盘",
@@ -102,19 +118,23 @@ def render(path, part):
     return "\n".join(out)
 
 
+def screenshot(path):
+    raw = path.read_bytes()
+    assert raw.startswith(b"\x89PNG")
+    return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
+
+
 def gallery(qa):
     controls = []
     scenes = []
     for idx, (key, label, note) in enumerate(SCENES):
-        raw = (qa / (key + ".png")).read_bytes()
-        assert raw.startswith(b"\x89PNG")
-        data = base64.b64encode(raw).decode("ascii")
+        data = screenshot(qa / (key + ".png"))
         controls.append(
             f'<button type="button" data-index="{idx}" aria-pressed="{str(idx == 0).lower()}">{label}</button>'
         )
         hidden = " hidden" if idx else ""
         scenes.append(
-            f'<figure{hidden}><img width="1280" alt="{label}" src="data:image/png;base64,{data}"><figcaption>{note}</figcaption></figure>'
+            f'<figure{hidden}><img width="1280" alt="{label}" src="{data}"><figcaption>{note}</figcaption></figure>'
         )
     return "\n".join(controls), "\n".join(scenes)
 
@@ -164,24 +184,25 @@ def forest(arena):
 def build(qa, output):
     reports = ROOT / "training/reports"
     arena = json.loads((reports / "arena.json").read_text(encoding="utf-8"))
-    runs = json.loads((DOC / "measurements/edge-runs.json").read_text(encoding="utf-8"))
+    runs = json.loads((RUN / "edge-runs.json").read_text(encoding="utf-8"))
     perf = runs["runs"][runs["representative"]]
-    stability = json.loads(
-        (DOC / "measurements/endurance.json").read_text(encoding="utf-8")
-    )
-    test = json.loads((DOC / "measurements/checks.json").read_text(encoding="utf-8"))
+    stability = json.loads((RUN / "endurance.json").read_text(encoding="utf-8"))
+    test = json.loads((RUN / "checks.json").read_text(encoding="utf-8"))
     tabs, figures = gallery(qa)
     tpl = Template(
         Path(__file__).with_name("release_report.html").read_text(encoding="utf8")
     )
     output.write_text(
         tpl.substitute(
+            version=version(),
             tests=test["pytest"]["v2"],
             games=f"{arena['games']:,}",
             fps=f"{perf['complex']['fps']:.2f}",
             hands=stability["observations"][-1]["hands"],
             seeds=arena["seeds"],
             audit=render(DOC / "代码审查.md", "audit"),
+            prototypes=screenshot(RUN / "prototypes.png"),
+            experience=render(DOC / "体验优化.md", "experience"),
             sections=render(DOC / "验收记录.md", "check"),
             strategy=render(ROOT / "STRATEGY.md", "strategy"),
             media=render(DOC / "资源.md", "assets"),
@@ -190,6 +211,7 @@ def build(qa, output):
             forest=forest(arena),
         ),
         encoding="utf8",
+        newline="\n",
     )
 
 

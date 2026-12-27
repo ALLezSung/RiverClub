@@ -130,12 +130,11 @@ def archive(pkg, category, old, files):
     if not pkg.files:
         raise ValueError(f"{pkg.name} 未找到包内许可，需人工核查")
     links = []
-    preferred = LICENSES / (pkg.name.replace("/", "-") + ".txt")
     for path in pkg.files:
         raw = path.read_bytes()
         if not raw:
             raise ValueError(f"{path} 内容为空")
-        existing = next((p for p in [preferred, *old] if old.get(p) == raw), None)
+        existing = next((p for p in old if old[p] == raw), None)
         if existing:
             relative = "../" + existing.name
         else:
@@ -147,22 +146,15 @@ def archive(pkg, category, old, files):
 
 
 def collect():
-    old = {p: p.read_bytes() for p in sorted(LICENSES.glob("*.txt"))}
+    old = {
+        p: p.read_bytes()
+        for p in sorted(LICENSES.glob("*.txt"), key=lambda p: (len(p.name), p.name))
+    }
     files = {}
     lines = [
         "# River Club 第三方运行时许可",
         "",
-        (
-            "下表记录本机安装包声明的名称、版本与许可。原文按字节保留。"
-            "已归档的六份前端许可仍在上级目录。同一份原文可以对应多个项目。"
-        ),
-        "",
-        (
-            "后端从 requirements.txt 出发，按本次 Python 环境生效的依赖条件递归查找。"
-            "前端以 Vite 生产构建中有输出的代码、样式和字体为准，核对 package-lock.json 版本。"
-            "Vite 一行对应注入网页的预加载辅助代码。其原始许可文件另含构建器自身的依赖说明，"
-            "不代表其中所有软件均进入网页。"
-        ),
+        "下表列出游戏使用的程序库、字体与网页辅助代码。相同许可原文共用一份副本，项目名称与版本分别列出。",
     ]
     for title, category, packages in [
         ("后端 Python", "python", python_packages()),
@@ -180,27 +172,7 @@ def collect():
         for pkg in packages:
             links = archive(pkg, category, old, files)
             lines.append(f"| {pkg.name} | {pkg.version} | {pkg.license} | {links} |")
-    lines.extend(
-        [
-            "",
-            "## 离线复核",
-            "",
-            (
-                "使用已安装开发依赖（含 packaging）的项目 Python 环境，准备好 Node.js "
-                "和 frontend/node_modules 后，在项目根目录运行以下命令。"
-            ),
-            "",
-            "~~~powershell",
-            "python scripts/collect_licenses.py --check",
-            "~~~",
-            "",
-            (
-                "去掉 --check 可重新生成本索引和新增许可副本。脚本仅在内存中构建前端，"
-                "不请求外部资源，不更改游戏发布文件。升级依赖后请重新核对版本和原文。"
-            ),
-            "",
-        ]
-    )
+    lines.append("")
     files["README.md"] = "\n".join(lines).encode("utf-8")
     return files
 
