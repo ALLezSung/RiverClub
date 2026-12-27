@@ -1,0 +1,320 @@
+.table
+  :is(.seat, .wager, .slots, .pools, .tablelegend, .street, .status, .hole) {
+  position: absolute;
+  translate: -50% -50%;
+  left: 50%;
+  white-space: nowrap;
+}
+.table .slots {
+  display: flex;
+  gap: 0.68cqw;
+  top: 49.5%;
+}
+.slots i {
+  width: 7.62cqw;
+  aspect-ratio: 72/100;
+  border-radius: 0.48cqw;
+  border: 2px dashed #92d6ac59;
+  background: #0b3a3836;
+}
+.slots i.filled {
+  border: 0;
+  background: none;
+}
+.slots img {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 0.32cqw 0 #062025af);
+}
+.playing-card {
+  image-rendering: pixelated;
+  user-select: none;
+}
+.table .playing-card.best {
+  outline: 0.26cqw solid #ffdf75;
+  outline-offset: 0.06cqw;
+  border-radius: 0.36cqw;
+}
+.table .pools {
+  top: 26%;
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+}
+.pot {
+  display: flex;
+  align-items: center;
+  gap: 0.35cqw;
+  color: #ffe18a;
+  text-shadow: 1px 2px #13383a;
+}
+.pot small {
+  display: block;
+  font-size: 1.02cqw;
+  font-weight: 800;
+  color: #cbe5d6;
+  text-align: left;
+  letter-spacing: 0.1em;
+}
+.pot b,
+.wager b,
+.identity b {
+  font:
+    bold 1.47cqw/1.25 Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+.pot:only-child b {
+  font-size: 1.88cqw;
+}
+.pools.compact {
+  gap: 0.45cqw;
+}
+.pools.compact .chips {
+  display: none;
+}
+.pools.compact .pot b {
+  font-size: 1.14cqw;
+}
+.pools.compact .pot {
+  padding: 0 0.36cqw;
+  border-right: 1px solid #efedc14f;
+}
+.chips {
+  display: block;
+  image-rendering: pixelated;
+}
+.chips-pot {
+  width: 6cqw;
+}
+.table .wager {
+  display: flex;
+  align-items: center;
+  gap: 0.24cqw;
+  color: #fffad2;
+  text-shadow: 0 2px #0a2932;
+}
+.chips-bet {
+  width: 4.3cqw;
+  margin: -1.14cqw -1.08cqw -0.41cqw;
+}
+.wager b {
+  font-size: 1.13cqw;
+  background: #0c2d33be;
+  border-radius: 0.45cqw;
+  padding: 0.15cqw 0.38cqw;
+}
+.chips-stack {
+  width: 3.3cqw;
+  position: absolute;
+  right: -1.4cqw;
+  top: -1.35cqw;
+  filter: drop-shadow(0 0.18cqw 0.12cqw #0c1529);
+}
+.table .tablelegend {
+  top: 49%;
+  left: 77.2%;
+  font: 1.16cqw var(--silk);
+  text-align: center;
+  color: #b2e6b36b;
+  letter-spacing: 0.12em;
+}
+.tablelegend span {
+  display: block;
+  font: bold 3.9cqw/0.95 serif;
+}
+.street {
+  top: 66.8%;
+  font:
+    700 1.24cqw "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.15em;
+  color: #cdefcf;
+}
+.seat {
+  width: 16cqw;
+  padding: 0.46cqw 0.58cqw 0.31cqw;
+  background: linear-gradient(135deg, #332746 0 32%, #251d3d 32%);
+  border: 0.22cqw solid #9784b5;
+  box-shadow:
+    0 0 0 0.22cqw #120e2b,
+    0 0.51cqw #160e28;
+  border-radius: 0.58cqw;
+  font-size: 1.25cqw;
+  text-align: left;
+  z-index: 2;
+}
+.seat .identity {
+  gap: 0.64cqw;
+  justify-content: flex-start;
+}
+.avatar {
+  width: 3.9cqw;
+  aspect-ratio: 1;
+  border-radius: 0.3cqw;
+  image-rendering: pixelated;
+}
+.identity > div {
+  flex: 1;
+  min-width: 0;
+}
+.identity strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 1.4;
+}
+.identity small {
+  font: 1.1cqw var(--silk);
+  color: #9fedd5;
+}
+.identity b {
+  display: block;
+  color: #ffdc7b;
+  font-size: 1.39cqw;
+}
+.info {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  width: 2cqw;
+  height: 2cqw;
+  color: #d3c8f2;
+  z-index: 2;
+}
+.info:hover {
+  color: #fff391;
+}
+.info svg {
+  width: 1.55cqw;
+  height: 1.55cqw;
+}
+.seat .act {
+  font:
+    700 1.12cqw/1.6 "Microsoft YaHei",
+    sans-serif;
+  margin-top: 0.29cqw;
+  color: #d4ccef;
+  text-align: center;
+  background: #141028;
+  border-radius: 0.28cqw;
+}
+.seat .act.condensed {
+  font-size: 1.05cqw;
+  line-height: 1.707;
+}
+.seat.active,
+.seat.win {
+  border-color: #ffcf55;
+  box-shadow:
+    0 0 0 0.24cqw #21122e,
+    0 0.5cqw #1a122c,
+    0 0 2cqw #ffbf53a6;
+}
+.seat.active .act,
+.seat.win .act {
+  color: #291f34;
+  background: #ffd36c;
+}
+.out {
+  filter: grayscale(0.8);
+  opacity: 0.8;
+}
+.fold {
+  opacity: 0.76;
+  filter: saturate(0.58);
+}
+.pos {
+  position: absolute;
+  left: -2.04cqw;
+  bottom: -0.46cqw;
+  font: 900 1.26cqw/2.32cqw var(--silk);
+  width: 2.7cqw;
+  height: 2.7cqw;
+  background: #fffbe2;
+  border: 0.2cqw solid #fff7a9;
+  border-radius: 50%;
+  color: #281c3a;
+  text-align: center;
+  box-shadow:
+    0 0 0 0.15cqw #2b163e,
+    0 0.32cqw #3e265a,
+    inset 0 -0.25cqw #ac855c;
+}
+.blind {
+  left: auto;
+  right: -2.04cqw;
+  background: #cbbcff;
+  border-color: #9188db;
+  font-size: 1.02cqw;
+  box-shadow: 0 0.25cqw #241d42;
+}
+.backs,
+.hole {
+  display: flex;
+}
+.backs {
+  position: absolute;
+  left: 50%;
+  bottom: 97%;
+  translate: -50% 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0.12cqw #100b22);
+}
+.backs img {
+  width: 2.35cqw;
+  transform: rotate(-8deg);
+}
+.backs img + img {
+  transform: rotate(9deg);
+  margin-left: -0.26cqw;
+}
+.backs.shown {
+  pointer-events: auto;
+}
+.backs.shown img {
+  width: 3cqw;
+  transform: none;
+  margin: 0 0.08cqw;
+}
+.seat:has(.shown:hover) {
+  z-index: 6;
+}
+.shown:hover {
+  scale: 1.65;
+  transform-origin: center top;
+  z-index: 5;
+}
+.table .hole {
+  top: 91%;
+  left: 69%;
+  z-index: 4;
+}
+.hole img {
+  width: 8.75cqw;
+  transform: rotate(-6deg);
+  transition:
+    translate 0.15s,
+    scale 0.15s;
+  filter: drop-shadow(0 0.35cqw 0 #100d27b0);
+}
+.hole img + img {
+  transform: rotate(6deg);
+  margin-left: -0.85cqw;
+}
+.hole img:hover {
+  scale: 1.13;
+  translate: 0 -1.25cqw;
+  z-index: 3;
+}
+.status {
+  top: 88%;
+  color: #ffe599;
+  font-weight: 700;
+  text-shadow: 1px 2px #052023;
+  font-size: 1.3cqw;
+  max-width: 20cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

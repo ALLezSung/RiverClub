@@ -3,7 +3,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
-from backend.poker.agents.model import request
+from backend.poker.agents.model import STYLE_PROMPTS, request
 from backend.poker.engine import Game
 from backend.poker.session import Session
 from backend.poker.storage import Store
@@ -32,7 +32,7 @@ def test_compatible_http():
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             g = Game(dict(small=100, stack=20000, bots=["normal"] * 5, interval=20), 13)
-            view = g.view(g.actor)
+            view = {**g.view(g.actor), "style": "tag"}
             config = dict(
                 url=f"http://127.0.0.1:{server.server_port}/v1",
                 key="mock",
@@ -46,6 +46,11 @@ def test_compatible_http():
                 g.seats[g.actor].hole
             ]
             assert "deck" not in payload
+            assert STYLE_PROMPTS["tag"] in body["messages"][0]["content"]
+            assert body["model"] == "test"
+            assert not any(
+                {"mode", "style", "model"} & s.keys() for s in payload["seats"]
+            )
         finally:
             server.shutdown()
 

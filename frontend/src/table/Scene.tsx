@@ -1,36 +1,30 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { Application, Sprite, Texture } from "pixi.js";
-import { card, chip, felt, skyline, surface, random } from "./art";
-import { Game } from "../types";
+import { felt, skyline, surface, random } from "./art";
+import { cardUrl, card, Ink } from "./deck";
 
-const cache = new Map<string, HTMLCanvasElement>();
-export function art(id: string) {
-  if (!cache.has(id))
-    cache.set(
-      id,
-      id === "sky"
-        ? skyline()
-        : id === "felt"
-          ? felt()
-          : id.startsWith("#")
-            ? chip(id)
-            : card(id),
-    );
-  return cache.get(id)!;
-}
-export function ImageCard({ code }: { code: string }) {
+export const CardInk = createContext<Ink>("classic");
+export function ImageCard({
+  code,
+  best = false,
+}: {
+  code?: string;
+  best?: boolean;
+}) {
+  const mode = useContext(CardInk);
   return (
     <img
-      className="playing-card"
-      src={art(code || "").toDataURL()}
-      alt={code || "暗牌"}
+      draggable={false}
+      className={"playing-card" + (best ? " best" : "")}
+      src={cardUrl(code || "", mode)}
+      alt={code?.replace("T", "10") || "暗牌"}
     />
   );
 }
 export function Sky() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    ref.current!.appendChild(art("sky"));
+    ref.current!.replaceChildren(skyline());
   }, []);
   return <div className="sky" ref={ref} aria-hidden="true" />;
 }
@@ -99,83 +93,29 @@ export function avatar(index: number) {
   return el.toDataURL();
 }
 
-type Piece = {
-  id: string;
-  tex: string;
-  x: number;
-  y: number;
-  width: number;
-  angle: number;
-};
-function parts(g: Game): Piece[] {
-  const pieces: Piece[] = [
-    { id: "table", tex: "felt", x: 620, y: 268, width: 1240, angle: 0 },
-  ];
-  function place(
-    id: string,
-    tex: string,
-    x: number,
-    y: number,
-    width: number,
-    angle = 0,
-  ) {
-    pieces.push({ id, tex, x, y, width, angle });
-  }
-  for (let i = 0; i < 5; i++)
-    if (g.board[i])
-      place("board" + g.hand + "_" + i, g.board[i], 430 + 95 * i, 263, 85);
-  for (let i = 0; i < 3; i++)
-    place("deck" + i, "", 246 + i * 1.8, 265 - i * 3, 62, -8);
-  ["#ee5263", "#7065dd", "#ffae3e"].forEach((col, j) => {
-    const count = Math.min(
-      8,
-      1 + Math.floor(Math.log2(g.pot / g.big + 1)) + (j % 2) * 2,
-    );
-    for (let i = 0; i < count; i++)
-      place(
-        "pot" + j + "_" + i,
-        col,
-        925 + j * 34,
-        292 - 5 * i + (j % 2 ? 10 : 0),
-        39,
-      );
-  });
-  return pieces;
-}
-// Pixi owns the table textures and transforms. A Canvas path keeps software-only PCs playable.
-export function Scene({ g }: { g: Game }) {
+// The invariant table layer is rendered once. The separate foreground
+// timeline can animate, interrupt or skip without reallocating Pixi textures.
+export function Scene() {
   const mount = useRef<HTMLDivElement>(null);
-  const latest = useRef(g);
-  latest.current = g;
-  const update = useRef<() => void>(() => {});
   useEffect(() => {
-    let disposed = false,
-      app: Application | undefined;
-    const el = mount.current!;
-    let frame = 0;
-    const views = new Map<string, Sprite>();
-    const textures = new Map<string, Texture>();
-    function fallback() {
-      const { el: canvas, c } = surface(1240, 536);
-      el.replaceChildren(canvas);
-      update.current = () => {
-        c.clearRect(0, 0, 1240, 536);
-        for (const p of parts(latest.current)) {
-          const source = art(p.tex),
-            h = (p.width * source.height) / source.width;
-          c.save();
-          c.translate(p.x, p.y);
-          c.rotate((Math.PI * p.angle) / 180);
-          c.drawImage(source, -p.width / 2, -h / 2, p.width, h);
-          c.restore();
-        }
-      };
-      update.current();
-    }
+    const root = mount.current!;
+    let disposed = false;
+    const app = new Application();
+    const table = felt(),
+      back = card("");
+    const textures: Texture[] = [];
+    const fallback = () => {
+      const { el, c } = surface(1240, 536);
+      c.drawImage(table, 0, 0, 1240, 536);
+      c.translate(282, 266);
+      c.rotate(-0.12);
+      for (let j = 0; j < 5; j++)
+        c.drawImage(back, -30 + j, -33 - j * 3, 60, 84);
+      root.replaceChildren(el);
+    };
     async function init() {
-      const a = new Application();
       try {
-        await a.init({
+        await app.init({
           width: 1240,
           height: 536,
           backgroundAlpha: 0,
@@ -188,72 +128,39 @@ export function Scene({ g }: { g: Game }) {
         return;
       }
       if (disposed) {
-        a.destroy(true);
+        app.destroy(true);
         return;
       }
-      app = a;
-      el.replaceChildren(a.canvas);
-      update.current = () => {
-        cancelAnimationFrame(frame);
-        const next = parts(latest.current);
-        for (const [id, v] of views)
-          if (!next.some((p) => p.id === id)) {
-            v.destroy();
-            views.delete(id);
-          }
-        const tween = next.map((p) => {
-          let s = views.get(p.id);
-          if (!textures.has(p.tex)) {
-            const tx = Texture.from(art(p.tex), true);
-            tx.source.scaleMode = "nearest";
-            textures.set(p.tex, tx);
-          }
-          if (!s) {
-            s = new Sprite(textures.get(p.tex)!);
-            s.anchor.set(0.5);
-            s.position.set(
-              p.id.startsWith("board") ? 250 : p.x,
-              p.id.startsWith("pot") ? 370 : p.y,
-            );
-            views.set(p.id, s);
-            a.stage.addChild(s);
-          }
-          s.texture = textures.get(p.tex)!;
-          s.scale.set(p.width / s.texture.width);
-          return { p, s, x: s.x, y: s.y };
-        });
-        const start = performance.now();
-        function animate(now: number) {
-          const t = Math.max(0, Math.min(1, (now - start) / 330)),
-            f = 1 - (1 - t) ** 3;
-          for (const { s, p, x, y } of tween) {
-            s.x = x + (p.x - x) * f;
-            s.y = y + (p.y - y) * f;
-            s.angle = p.angle - (x !== p.x ? 12 * (1 - f) : 0);
-          }
-          a.render();
-          if (t < 1) frame = requestAnimationFrame(animate);
-        }
-        animate(start);
+      const sprite = (
+        img: HTMLCanvasElement,
+        x: number,
+        y: number,
+        w: number,
+        r = 0,
+      ) => {
+        const tx = Texture.from(img, true);
+        tx.source.scaleMode = "nearest";
+        textures.push(tx);
+        const s = new Sprite(tx);
+        s.anchor.set(0.5);
+        s.position.set(x, y);
+        s.scale.set(w / tx.width);
+        s.rotation = r;
+        app.stage.addChild(s);
       };
-      update.current();
+      sprite(table, 620, 268, 1240);
+      const pile = surface(86, 120);
+      for (let j = 0; j < 5; j++) pile.c.drawImage(back, 4 + j, 16 - j * 3);
+      sprite(pile.el, 282, 266, 74, -0.12);
+      app.render();
+      root.replaceChildren(app.canvas);
     }
     init();
     return () => {
       disposed = true;
-      cancelAnimationFrame(frame);
-      app?.destroy(true, { children: true });
+      if (app.renderer) app.destroy(true, { children: true });
       textures.forEach((t) => t.destroy(true));
     };
   }, []);
-  useEffect(() => {
-    update.current();
-  }, [g]);
-  return (
-    <div
-      className="scene"
-      ref={mount}
-      aria-label={"公共牌 " + g.board.join(" ")}
-    />
-  );
+  return <div className="scene" ref={mount} aria-hidden="true" />;
 }

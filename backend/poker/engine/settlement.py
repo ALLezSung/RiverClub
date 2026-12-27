@@ -32,6 +32,11 @@ def _layers(seats, live, order):
 
 def pot_layers(paid, contenders):
     """Split matched contributions. Preserve contender order for odd chips."""
+    return [[amount, who] for _, amount, who in layer_details(paid, contenders)]
+
+
+def layer_details(paid, contenders):
+    """Keep the cumulative threshold alongside each layer for chip movements."""
     last = 0
     layers = []
     for level in sorted(set(paid) - {0}):
@@ -39,10 +44,11 @@ def pot_layers(paid, contenders):
         eligible = [i for i in contenders if paid[i] >= level]
         if not eligible:
             raise ValueError("没有可领取底池的席位")
-        if layers and layers[-1][1] == eligible:
-            layers[-1][0] += amount
+        if layers and layers[-1][2] == eligible:
+            layers[-1][0] = level
+            layers[-1][1] += amount
         else:
-            layers.append([amount, eligible])
+            layers.append([level, amount, eligible])
         last = level
     return layers
 

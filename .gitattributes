@@ -1,0 +1,19 @@
+* text=auto
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.wav binary
+*.png binary
+*.woff* binary
+# License copies must match their distributions byte-for-byte.
+licenses/** -text
+licenses/third-party/npm/** -whitespace
+licenses/third-party/python/** -whitespace
+# Offline reading copy embeds the QA images.
+docs/River-Club-v*.html -diff

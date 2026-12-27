@@ -1,0 +1,282 @@
+{
+  "jobs": 6,
+  "seconds": 25.48,
+  "mean_gap": {
+    "24": 0.05342,
+    "36": 0.073635,
+    "48": 0.089354
+  },
+  "choice": 24,
+  "details": [
+    {
+      "buckets": 24,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 12401,
+      "seconds": 5.091,
+      "coverage": 0.2306,
+      "gap": 0.150719
+    },
+    {
+      "buckets": 36,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 12401,
+      "seconds": 5.154,
+      "coverage": 0.22342,
+      "gap": 0.193748
+    },
+    {
+      "buckets": 48,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 12401,
+      "seconds": 5.281,
+      "coverage": 0.21983,
+      "gap": 0.236584
+    },
+    {
+      "buckets": 24,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 5533,
+      "seconds": 4.985,
+      "coverage": 0.36746,
+      "gap": 0.054746
+    },
+    {
+      "buckets": 36,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 5533,
+      "seconds": 5.064,
+      "coverage": 0.3647,
+      "gap": 0.080109
+    },
+    {
+      "buckets": 48,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 5533,
+      "seconds": 5.064,
+      "coverage": 0.34932,
+      "gap": 0.109921
+    },
+    {
+      "buckets": 24,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 3513,
+      "seconds": 5.467,
+      "coverage": 0.55764,
+      "gap": 0.034006
+    },
+    {
+      "buckets": 36,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 3513,
+      "seconds": 5.681,
+      "coverage": 0.56019,
+      "gap": 0.044168
+    },
+    {
+      "buckets": 48,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 3513,
+      "seconds": 5.574,
+      "coverage": 0.53125,
+      "gap": 0.058052
+    },
+    {
+      "buckets": 24,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 2806,
+      "seconds": 4.967,
+      "coverage": 0.74306,
+      "gap": 0.021246
+    },
+    {
+      "buckets": 36,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 2806,
+      "seconds": 4.934,
+      "coverage": 0.75231,
+      "gap": 0.024701
+    },
+    {
+      "buckets": 48,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 2806,
+      "seconds": 4.993,
+      "coverage": 0.78385,
+      "gap": 0.023151
+    },
+    {
+      "buckets": 24,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 2503,
+      "seconds": 2.51,
+      "coverage": 0.875,
+      "gap": 0.004588
+    },
+    {
+      "buckets": 36,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 2503,
+      "seconds": 2.421,
+      "coverage": 0.87847,
+      "gap": 0.006679
+    },
+    {
+      "buckets": 48,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 2503,
+      "seconds": 2.555,
+      "coverage": 0.8776,
+      "gap": 0.005253
+    },
+    {
+      "buckets": 24,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 14949,
+      "seconds": 5.702,
+      "coverage": 0.23042,
+      "gap": 0.126168
+    },
+    {
+      "buckets": 36,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 14949,
+      "seconds": 5.952,
+      "coverage": 0.23084,
+      "gap": 0.22786
+    },
+    {
+      "buckets": 48,
+      "cap": 100,
+      "samples": 300000,
+      "seed": 14949,
+      "seconds": 6.038,
+      "coverage": 0.23509,
+      "gap": 0.270751
+    },
+    {
+      "buckets": 24,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 8081,
+      "seconds": 5.39,
+      "coverage": 0.38865,
+      "gap": 0.063597
+    },
+    {
+      "buckets": 36,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 8081,
+      "seconds": 5.656,
+      "coverage": 0.37332,
+      "gap": 0.085685
+    },
+    {
+      "buckets": 48,
+      "cap": 32,
+      "samples": 300000,
+      "seed": 8081,
+      "seconds": 5.685,
+      "coverage": 0.33854,
+      "gap": 0.104982
+    },
+    {
+      "buckets": 24,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 6061,
+      "seconds": 5.837,
+      "coverage": 0.56319,
+      "gap": 0.055567
+    },
+    {
+      "buckets": 36,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 6061,
+      "seconds": 5.877,
+      "coverage": 0.53565,
+      "gap": 0.040386
+    },
+    {
+      "buckets": 48,
+      "cap": 12,
+      "samples": 300000,
+      "seed": 6061,
+      "seconds": 5.943,
+      "coverage": 0.54792,
+      "gap": 0.055587
+    },
+    {
+      "buckets": 24,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 5354,
+      "seconds": 5.321,
+      "coverage": 0.77083,
+      "gap": 0.019925
+    },
+    {
+      "buckets": 36,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 5354,
+      "seconds": 5.194,
+      "coverage": 0.76968,
+      "gap": 0.026855
+    },
+    {
+      "buckets": 48,
+      "cap": 5,
+      "samples": 300000,
+      "seed": 5354,
+      "seconds": 5.061,
+      "coverage": 0.75608,
+      "gap": 0.023973
+    },
+    {
+      "buckets": 24,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 5051,
+      "seconds": 2.275,
+      "coverage": 0.88021,
+      "gap": 0.003641
+    },
+    {
+      "buckets": 36,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 5051,
+      "seconds": 2.232,
+      "coverage": 0.90278,
+      "gap": 0.006156
+    },
+    {
+      "buckets": 48,
+      "cap": 2,
+      "samples": 300000,
+      "seed": 5051,
+      "seconds": 2.192,
+      "coverage": 0.90365,
+      "gap": 0.005288
+    }
+  ]
+}

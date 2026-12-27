@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
+if not exist "runtime\python.exe" if not exist ".venv\Scripts\python.exe" (
   call scripts\setup.bat
   if errorlevel 1 goto fail
 )
@@ -14,7 +14,11 @@ if not exist "frontend\dist\index.html" (
   if errorlevel 1 goto fail
   popd
 )
-".venv\Scripts\python.exe" scripts\launch.py
+if exist "runtime\python.exe" (
+  "runtime\python.exe" -I -B scripts\launch.py %*
+) else (
+  ".venv\Scripts\python.exe" -B scripts\launch.py %*
+)
 if not errorlevel 1 exit /b 0
 :fail
 echo Launch failed. Check the error above.

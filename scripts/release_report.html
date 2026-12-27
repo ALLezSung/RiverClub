@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>River Club v0.2 · 代码审查、验收与策略评估</title>
+<style>
+:root{color-scheme:dark;--felt:#101124;--deep:#090b1a;--type:#f5f1e8;--faint:#c0bfd8;--line:#343852;--mint:#6ce2bd;--gold:#ffcf72;--code:Consolas,monospace}
+*{box-sizing:border-box}
+body{background:var(--felt);color:var(--type);font:16px/1.8 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;margin:0}
+header{background:var(--deep);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1376px;width:91%;margin:auto}
+nav,.word,.links,.metrics,.photo{display:flex;align-items:center}
+nav{justify-content:space-between;gap:20px;min-height:66px}
+.word{font:900 19px/1 var(--code);letter-spacing:2px;color:var(--gold);gap:12px;white-space:nowrap}
+.word svg{width:22px;height:25px}
+.links{gap:26px;overflow:auto}
+a{color:inherit;text-decoration:none}
+.links a{font-size:14px;color:var(--faint);white-space:nowrap}
+.links a:hover,.links a.on{color:var(--gold)}
+a:focus-visible,button:focus-visible,.scroll:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+section,aside,article,h3{scroll-margin-top:96px}
+#start{padding:62px 0 0}
+.intro{display:grid;grid-template-columns:minmax(330px,0.94fr) 1.55fr;gap:5%;align-items:center}
+.kicker{font:700 13px/1.5 var(--code);text-transform:uppercase;letter-spacing:2px;color:var(--mint);margin:0 0 12px}
+h1,h2,h3,h4{font-weight:800;line-height:1.35;letter-spacing:-.02em;color:var(--type)}
+h1{font-size:clamp(37px,3.9vw,62px);margin:14px 0 22px}
+h1 small{display:block;color:var(--gold);font:700 .47em/1.6 var(--code);letter-spacing:1px}
+.intro p,.caption{color:var(--faint);margin:10px 0 20px}
+.intro p{max-width:33em}
+.tag{display:inline-block;color:var(--gold);font-size:14px;border-bottom:1px solid var(--gold);padding-bottom:2px}
+.intro .plate{margin:0;display:block;box-shadow:7px 7px 0 #060719;border:1px solid #57527d;aspect-ratio:16/9;background:#090b19;overflow:hidden}
+.plate img{width:100%;height:100%;object-fit:cover;display:block}
+.metrics{border-block:1px solid var(--line);margin-top:48px;padding:24px 0}
+.metrics div{flex:1;display:grid;justify-items:start;gap:6px}
+.metrics div+div{padding-left:4%;border-left:1px solid var(--line)}
+.metrics strong{font:bold clamp(25px, 2.5vw,43px)/1.12 var(--code);color:var(--gold)}
+.metrics span{font-size:14px;color:var(--faint)}
+.block{padding:64px 0 56px;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(28px,2.5vw,42px);margin:0 0 21px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 18px}
+button{background:#242540;color:var(--faint);border:1px solid #40405a;border-radius:3px;cursor:pointer;font:inherit;font-weight:600;font-size:14px;line-height:1.35;padding:10px 15px}
+button:hover{color:var(--type);border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:var(--deep);border-color:var(--gold);font-weight:bold}
+figure{margin:0}
+figure img{background:var(--deep);margin:auto;width:100%;height:auto;max-height:74vh;border:1px solid var(--line);display:block;object-fit:contain;image-rendering:pixelated}
+figcaption{font-size:14px;color:var(--faint);margin:12px 0}
+.legend{display:flex;flex-wrap:wrap;gap:24px;margin:14px 0}
+.legend small{display:inline-flex;gap:10px;align-items:center;color:var(--faint)}
+.legend small:before{content:"";height:10px;width:10px;background:var(--mint);display:inline-block}
+.legend small+small:before{background:#bbafe9}
+.plot{padding-block:10px;border-block:1px solid var(--line);margin-block:18px 0}
+.pair{--clr:var(--mint);display:grid;grid-template-columns:164px minmax(100px,1fr) 258px;gap:28px;align-items:center;min-height:45px;font-size:15px}
+.pair:nth-child(3){margin-bottom:8px;border-bottom:1px dashed var(--line);padding-bottom:9px}
+.pair code{font:15px var(--code);color:var(--clr);justify-self:end;white-space:pre}
+.scale{height:100%;position:relative}
+.scale:after,.scale:before{content:"";position:absolute;border-top:1px solid #282b48;top:50%;width:100%;left:0}
+.scale:before{border-left:1px dashed #777595;border-top:none;top:0;height:100%;width:0;left:var(--zero)}
+.scale i,.scale b{display:block;position:absolute;top:50%;background:var(--clr);z-index:1}
+.scale i{height:4px;transform:translateY(-50%)}
+.scale b{width:10px;height:10px;transform:translate(-50%,-50%);outline:2px solid var(--felt)}
+.pair.unclear{--clr:#bbafe9}.pair.negative{--clr:#ff95ad}
+.ticks{color:var(--faint);font-size:13px}.ticks span:last-child{justify-self:end}
+.ticks .scale{display:flex;justify-content:space-between;align-items:center;font:15px var(--code)}
+.ticks .scale small:nth-child(2){position:absolute;left:var(--zero);transform:translateX(-50%)}
+.ticks .scale:after,.ticks .scale:before{display:none}
+.reading{margin-top:18px}
+.reading p{color:#d5d3e4;max-width:74em;margin:12px 0 22px;font-size:15px;overflow-wrap:anywhere}
+.reading strong{color:var(--type)}
+.reading h3{font-size:24px;color:var(--gold);margin:44px 0 14px}
+.reading h4{font-size:18px;margin:24px 0 8px}
+.reading code{font-family:var(--code);color:#92f0d3;overflow-wrap:anywhere}
+.scroll{overflow:auto;margin:16px 0 24px;border:1px solid var(--line);background:#14152a}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+thead{background:#23243d}th{color:#ede9f8;text-align:left;font-weight:bold}
+td,th{padding:11px 13px;border-bottom:1px solid var(--line);min-width:5.5em;line-height:1.6;vertical-align:top}
+td{color:#e0e0ec}td:first-child{color:#fff4d3;font-weight:600}
+tr:last-child td{border-bottom:0}tbody tr:hover{background:#1d213c}
+#strategies td,#strategies th{white-space:nowrap;text-align:right;min-width:0;font-size:13px;font-family:var(--code),"Microsoft YaHei UI",sans-serif}
+#strategies td:first-child,#strategies th:first-child{text-align:left}
+pre{font:14px/1.8 var(--code);padding:18px 22px;border:1px solid var(--line);overflow:auto;background:var(--deep);color:var(--mint)}
+.reading .jump{display:flex;flex-wrap:wrap;gap:6px 20px;border-left:3px solid var(--gold);padding-left:16px;font-size:14px;color:var(--faint);margin-bottom:30px}
+.jump a:hover{color:var(--gold)}
+footer{padding:36px 0 70px;color:var(--faint);font-size:14px;display:flex;justify-content:space-between;gap:20px}
+footer a{color:var(--gold)}
+@media(max-width:930px){nav{flex-wrap:wrap;padding-block:12px;gap:8px}.links{gap:18px;width:100%}.links a{font-size:13px}.intro{grid-template-columns:1fr;gap:28px}#start,.block{padding-top:35px}.metrics{flex-wrap:wrap;margin-top:30px;padding:12px 0;gap:18px 0}.metrics div{flex-basis:50%;padding:10px}.metrics div:nth-child(3){border-left:0;padding-left:10px}.metrics span{font-size:12px}.pair{grid-template-columns:minmax(100px,1fr) auto;gap:8px;padding:9px 0}.pair code{font-size:12px}.scale{grid-row:2;grid-column:1 / -1;min-height:16px}.pair span{font-size:13px}.tabs{gap:6px}button{padding:8px 10px}.reading h3{font-size:21px}footer{display:block}section,aside,article,h3{scroll-margin-top:112px}table{min-width:660px}}
+@media(max-width:500px){
+  nav{padding-block:8px;gap:6px}
+  .links{display:grid;grid-template-columns:repeat(3,1fr);gap:0 6px;overflow:visible}
+  .links a{padding:4px 0}
+  section,aside,article,h3{scroll-margin-top:126px}
+}
+@media print{header,.tabs,.jump{display:none}body{background:white;color:black}body *{color:black!important}.scroll,pre{overflow:visible;white-space:pre-wrap}.scroll{border:0}td,th{padding:3px;font-size:8pt!important;white-space:normal!important}#start,.block{padding:16px 0}tr,h3,figure{break-inside:avoid}h2,h3{break-after:avoid}.plot{print-color-adjust:exact}}
+</style></head>
+<body>
+<header>
+<nav class="wrap" aria-label="页内导航">
+<a class="word" href="#start"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M10 0h4v3h3v3h3v3h3v9h-3v3h-5v-3h-1v4h3v3H7v-3h3v-4H9v3H4v-3H1V9h3V6h3V3h3Z"/></svg>RIVER CLUB</a>
+<div class="links">
+<a href="#gallery">牌桌与牌面</a><a href="#conclusion">策略结论</a><a href="#audit">代码审查</a><a href="#validation">测试记录</a><a href="#strategies">评估明细</a><a href="#credits">素材来源</a>
+</div>
+</nav>
+</header>
+<main class="wrap">
+<section id="start">
+<div class="intro">
+<div><div class="kicker">Code review &nbsp;/&nbsp; Windows x64</div>
+<h1><small>RIVER CLUB　v0.2</small>霓虹德州</h1>
+<p>本次审查修正了短码跟注赔率、存档恢复与统计分母。换座对照中，新策略在六人桌和八人桌的平均名次更靠前，单挑差异仍不明确。</p>
+<a class="tag" href="#audit">查看逐项审查与修复 ↓</a></div>
+<a href="#gallery" class="plate" aria-label="查看牌面和牌桌截图"></a>
+</div>
+<div class="metrics">
+<div><strong>$tests</strong><span>默认策略通过的自动测试</span></div>
+<div><strong>$games</strong><span>正式策略对照场次</span></div>
+<div><strong>$fps FPS</strong><span>八人七池 · 1080p 实测</span></div>
+<div><strong>$hands</strong><span>新版半小时测试参与手数</span></div>
+</div>
+</section>
+<section id="gallery" class="block"><div class="kicker">01 / At the table</div><h2>从牌桌到复盘</h2>
+<div class="tabs" role="group" aria-label="切换测试截图">$tabs</div>
+<div id="slides" aria-live="polite">$figures</div>
+</section>
+<section id="conclusion" class="block">
+<div class="kicker">02 / Matched seats</div>
+<h2>新版与旧版的配对名次差</h2>
+<p class="caption">名次差按新版减旧版计算。图中的点是 ${seeds} 个种子各自轮换座位后的平均差，横线表示约 95% 区间。零线左侧表示新版平均排名更靠前。区间跨过零时，本组暂时无法判断哪版占优。</p>
+<div class="legend"><small>名次改善</small><small>未能分辨差异</small></div>
+$forest
+</section>
+<article class="block" id="audit">
+<div class="kicker">03 / Code review</div><h2>按开发计划逐项审查</h2>
+<div class="reading">$audit</div>
+</article>
+<article class="block" id="validation">
+<div class="kicker">04 / Verification</div><h2>本机验收记录</h2>
+<div class="reading">$sections</div>
+</article>
+<article class="block" id="strategies">
+<div class="kicker">05 / Benchmarks</div><h2>策略评估与复现</h2>
+<div class="reading">$strategy</div>
+</article>
+<article class="block" id="credits">
+<div class="kicker">06 / Credits</div><h2>美术、声音与许可</h2>
+<div class="reading">$media</div>
+</article>
+<footer><span>River Club v0.2　·　完整源码、统计口径和原始评估数据随项目提供</span><a href="#start">回到顶部 ↑</a></footer>
+</main>
+<script>
+const buttons=Array.from(document.querySelectorAll('.tabs button'));
+const figures=Array.from(document.querySelectorAll('#slides figure'));
+function show(i){
+  figures.forEach((el,j)=>{el.hidden=j!==i});
+  buttons.forEach((el,j)=>el.setAttribute('aria-pressed',String(j===i)));
+}
+buttons.forEach((el,i)=>{
+  el.addEventListener('click',()=>show(i));
+  el.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();
+    const j=(i+buttons.length+(e.key==='ArrowLeft'?-1:1))%buttons.length;
+    show(j);buttons[j].focus();
+  })
+});
+document.querySelector('.plate').append(figures[0].querySelector('img').cloneNode());
+document.querySelectorAll('.reading').forEach(root=>{
+  const list=document.createElement('div');
+  list.className='jump';
+  root.querySelectorAll('h3').forEach(h=>{
+    const a=document.createElement('a');a.textContent=h.textContent;a.href='#'+h.id;list.append(a)
+  });
+  if(list.childElementCount>2)root.prepend(list);
+});
+const links=Array.from(document.querySelectorAll('.links a'));
+function current(){
+ let active='';
+ links.forEach(a=>{if(document.querySelector(a.hash).getBoundingClientRect().top<160)active=a.hash});
+ links.forEach(a=>a.classList.toggle('on',active===a.hash));
+}
+window.addEventListener('scroll',current,{passive:true});current();
+</script>
+</body></html>

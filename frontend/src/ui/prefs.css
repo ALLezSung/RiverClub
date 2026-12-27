@@ -1,0 +1,87 @@
+article.settings {
+  width: min(94vw, 760px);
+  padding: 20px 26px;
+}
+.settings h2 {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+.tabs {
+  display: flex;
+  gap: 9px;
+  margin: 0 0 18px;
+}
+.tabs button {
+  flex: 1;
+  padding: 7px 12px 10px;
+  font-size: 15px;
+}
+.tabs [aria-selected="true"],
+.option [aria-checked="true"] {
+  color: #242038;
+  background: #7bdfbb;
+  border-color: #b8fbd6;
+  box-shadow:
+    inset 0 -4px #398e80,
+    0 3px #15112a;
+}
+.settings .fields label {
+  margin-bottom: 10px;
+}
+.settings .buttons {
+  margin-top: 15px;
+  padding-top: 14px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 10px 15px;
+  background: #1a1530;
+  border-radius: 5px;
+  font-weight: bold;
+  font-size: 16px;
+}
+.option select {
+  width: 48%;
+}
+.option button {
+  width: 86px;
+  font-size: 14px;
+  padding-block: 6px 9px;
+}
+.option input[type="range"] {
+  flex: 1;
+  max-width: 64%;
+  cursor: pointer;
+}
+.option b {
+  min-width: 52px;
+  text-align: right;
+  color: #ffdb92;
+}
+.settings .bots select {
+  font-size: 15px;
+}
+@media (max-height: 770px) {
+  .settings .fields input,
+  .settings .fields select,
+  .settings .bots select {
+    padding-block: 6px;
+  }
+  .settings .between {
+    padding: 2px 0 8px;
+  }
+  .settings .buttons button {
+    font-size: 15px;
+  }
+  .settings .bots {
+    gap: 6px 14px;
+  }
+}
+.hud .icon {
+  padding: 0 0 3px;
+  width: clamp(32px, 3.2vw, 64px);
+  height: clamp(32px, 3.2vw, 64px);
+}

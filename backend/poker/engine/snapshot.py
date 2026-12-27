@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from .history import apply_event, valid_pots, validate_blinds, validate_events
 from .settings import checked_settings
 
 
@@ -37,6 +38,7 @@ def restore_hand(game_cls, seat_cls, payload, legacy=False):
 
 def _replay(game_cls, seat_cls, state, legacy):
     cfg = checked_settings(state["settings"])
+    state["settings"] = cfg
     _require(
         all(
             type(state[k]) is int
@@ -88,59 +90,43 @@ def _replay(game_cls, seat_cls, state, legacy):
     g.seats = seats
     g.hand = state["hand"] - 1
     g.dealer, g.sb, g.bb = state["dealer"], state["sb"], state["bb"]
-    order = g.order(g.dealer)
-    playing = [i for i in order if seats[i].hole]
-    _require(all(s.hole or s.rank > len(playing) for s in seats))
-    _require(len(playing) >= 2 and sum(s.chips for s in seats) == n * cfg["stack"])
-    if len(playing) == 2:
-        _require(g.dealer == g.sb == playing[-1] and g.bb == playing[0])
-    elif g.sb == -1:
-        _require(g.bb == playing[0])
-    else:
-        _require([g.sb, g.bb] == playing[:2])
-    g._deal(_deck_before_deal(state, seats, order))
+    validate_blinds(g)
+    playing = len(g.alive())
+    _require(all(s.hole or s.rank > playing for s in seats))
+    _require(sum(s.chips for s in seats) == n * cfg["stack"])
+    g._deal(_deck_before_deal(state, seats, g.order(g.dealer)))
     events = state["events"]
-    _require(
-        type(events) is list
-        and len(events) <= 256
-        and events[: len(g.events)] == g.events
-    )
-    for street, actor, action, total in events:
-        _require(
-            all(type(k) is int for k in (street, actor, total)) and type(action) is str
-        )
-    for pot in state["pots"]:
-        _require(
-            type(pot["amount"]) is int and all(type(i) is int for i in pot["winners"])
-        )
+    validate_events(events, n)
+    _require(events[: len(g.events)] == g.events)
+    _require(valid_pots(state["pots"]))
     for event in events[len(g.events) :]:
-        street, actor, action, total = event
-        _require(
-            not g.done
-            and g.actor == actor
-            and street == g.street
-            and type(total) is int
-        )
-        g.act(
-            "raise" if action in ("Bet", "Raise") else action.lower().replace(" ", ""),
-            total,
-        )
-        _require(g.events[-1] == event)
+        apply_event(g, event)
     g.validate()
     if legacy:
-        # v1 omitted short opening bets from the cap and broke simultaneous
-        # equal-stack ties by seat. Only normalize those two derived fields.
-        if (
-            state["nbet"] == g.nbet - 1
-            and g.street > 0
-            and any(
-                st == g.street and act == "All in" and 0 < total < g.big
-                for st, _, act, total in events
-            )
-        ):
-            state["nbet"] = g.nbet
-        for s, row in zip(g.seats, state["seats"]):
-            if g.done and s.hole and s.rank and row["rank"] >= 2:
-                row["rank"] = s.rank
+        _normalize_v1(g, state)
     _require(g.snapshot() == state)
     return g
+
+
+def _normalize_v1(g, state):
+    # Only a short opening bet used to be omitted. A short all-in call
+    # after a full opening bet cannot explain a missing slot.
+    if state["nbet"] == g.nbet - 1 and g.street > 0:
+        opening = next(
+            (total for st, _, _, total in g.events if st == g.street and total > 0),
+            0,
+        )
+        if 0 < opening < g.big:
+            state["nbet"] = g.nbet
+    if g.done:
+        # An old seat-order tie break occupied consecutive places. Never
+        # normalize a wrong rank from another stack or a previous hand.
+        places = {}
+        for seat, row in zip(g.seats, state["seats"], strict=True):
+            if seat.hole and seat.rank:
+                places.setdefault(seat.rank, []).append(row)
+        for rank, rows in places.items():
+            actual = sorted(row["rank"] for row in rows)
+            if actual == list(range(rank, rank + len(rows))):
+                for row in rows:
+                    row["rank"] = rank

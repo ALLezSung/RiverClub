@@ -3,7 +3,9 @@
 from dataclasses import asdict, dataclass, field
 from random import Random
 
-from .settings import BET_CAP, checked_settings
+from .betting import legal_actions, raised
+from .settings import BET_CAP as BET_CAP
+from .settings import checked_settings
 from .settlement import settle
 from .snapshot import restore_hand
 
@@ -156,23 +158,15 @@ class Game:
         if self.done:
             return {}
         s = self.seats[self.actor]
-        cost = max(0, self.top - s.bet)
-        maximum = s.bet + s.chips
-        minimum = self.top + self.inc if self.top else self.big
-        right = s.faced < 0 or self.top - s.faced >= self.inc
-        can_raise = (
-            right
-            and self.nbet < BET_CAP
-            and maximum > self.top
-            and len(self.active()) > 1
-        )
-        return dict(
-            call=min(cost, s.chips),
-            check=not cost,
-            fold=bool(cost),
-            minimum=minimum if can_raise and maximum >= minimum else None,
-            maximum=maximum,
-            allin=can_raise or s.chips <= cost,
+        return legal_actions(
+            s.chips,
+            s.bet,
+            s.faced,
+            self.top,
+            self.inc,
+            self.big,
+            self.nbet,
+            len(self.active()),
         )
 
     def act(self, action, to=0):
@@ -201,14 +195,8 @@ class Game:
                 or shove
             )
         ):
-            diff = to - self.top
             self.pay(i, to, "Raise" if self.top else "Bet")
-            # A short opening wager is still the first bet. A short *raise*
-            # does not consume another slot or reduce the full-raise increment.
-            if diff >= self.inc or self.top == 0:
-                self.nbet += 1
-            self.inc = max(self.inc, diff)
-            self.top = to
+            self.top, self.inc, self.nbet = raised(self.top, self.inc, self.nbet, to)
         else:
             raise InvalidAction("不合法的行动或金额")
         s.faced = self.top
@@ -272,7 +260,6 @@ class Game:
                     won=s.won,
                     hole=s.hole.copy() if known else [],
                     playing=bool(s.hole),
-                    mode="ai" if s.mode.startswith("ai:") else s.mode,
                 )
             )
         return dict(

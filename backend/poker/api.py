@@ -1,21 +1,55 @@
 """Loopback-only transport. The web client is always seat zero."""
 
 import asyncio
+import sqlite3
+import sys
 from pathlib import Path
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .agents import model
+from .analysis.schema import DamagedCareer
 from .engine import InvalidAction
-from .engine.settings import checked_settings
-from .session import Session
+from .engine.settings import checked_settings, initial_settings
+from .library import library
+from .session import AccountingError, Session
+from .storage import SettingsConflict, settings_version
 
 ROOT = Path(__file__).resolve().parents[2]
+# Local browser sockets only. On Windows use the same event loop as the
+# reload server to avoid Proactor shutdown races on abrupt tab disconnect.
+SERVER_LOOP = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
+
+
+Volume = Annotated[int, Field(ge=0, le=100)]
+
+
+class Effects(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    ink: Literal["classic", "four"] = "classic"
+    speed: Literal[0.5, 1, 1.5, 2] = 1
+    decor: bool = True
+    shake: bool = True
+    crt: bool = False
+    muted: bool = False
+    master: Volume = 70
+    music: Volume = 48
+    game: Volume = 76
+    ui: Volume = 55
+
+    @field_validator("speed", mode="before")
+    @classmethod
+    def numeric_speed(cls, value):
+        # Literal[1] would otherwise accept True since bool subclasses int.
+        if type(value) not in (int, float):
+            raise ValueError("动画速度必须为数字")
+        return value
 
 
 class Profile(BaseModel):
@@ -23,6 +57,37 @@ class Profile(BaseModel):
     url: str = Field(min_length=1, max_length=1024)
     key: str = Field(default="", max_length=8192)
     model: str = Field(min_length=1, max_length=200)
+
+    @field_validator("model", "name", "url")
+    @classmethod
+    def trim_text(cls, field):
+        if not field.strip():
+            raise ValueError("配置项不能为空")
+        return field.strip()
+
+    @field_validator("url")
+    @classmethod
+    def valid_url(cls, value):
+        # urlsplit alone accepts invalid port numbers. Check before persisting
+        # a profile that would fail the transport on every subsequent hand.
+        u = urlsplit(value)
+        if (
+            not u.hostname
+            or u.port == 0
+            or u.username is not None
+            or u.password is not None
+            or u.query
+            or u.fragment
+            or "\\" in value
+            or any(c.isspace() or ord(c) < 32 for c in value)
+            or not (
+                u.scheme == "https"
+                or u.scheme == "http"
+                and u.hostname in ("127.0.0.1", "localhost", "::1")
+            )
+        ):
+            raise ValueError("无效的模型地址")
+        return value
 
 
 def local_request(req):
@@ -35,7 +100,23 @@ def local_request(req):
 
 def create_app(session: Session):
     db = session.store
+    try:
+        prefs = Effects.model_validate(db.effects())
+    except (TypeError, ValueError, RecursionError):
+        # A broken sound or display preference cannot block the save library.
+        prefs = Effects()
+    session.speed = prefs.speed
+    effects_revision = 0
+
+    def effect_frame():
+        return dict(
+            effects=prefs.model_dump(),
+            effects_revision=effects_revision,
+            instance=session.instance,
+        )
+
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(library(session))
 
     @app.middleware("http")
     async def protect(req: Request, call_next):
@@ -46,6 +127,22 @@ def create_app(session: Session):
         ):
             return JSONResponse({"detail": "只允许本机同源访问"}, 403)
         return await call_next(req)
+
+    @app.exception_handler(DamagedCareer)
+    async def damaged_career(req, exc):
+        return JSONResponse({"detail": str(exc), "code": "damaged_career"}, 409)
+
+    @app.exception_handler(AccountingError)
+    async def accounting_error(req, exc):
+        return JSONResponse({"detail": str(exc)}, 503)
+
+    @app.exception_handler(sqlite3.Error)
+    async def storage_error(req, exc):
+        return JSONResponse({"detail": "暂时无法读写本地数据，请重试"}, 503)
+
+    @app.exception_handler(SettingsConflict)
+    async def stale_settings(req, exc):
+        return JSONResponse({"detail": str(exc)}, 409)
 
     @app.exception_handler(ValueError)
     @app.exception_handler(RequestValidationError)
@@ -59,7 +156,7 @@ def create_app(session: Session):
         return JSONResponse({"detail": msg}, 400)
 
     def checked(raw):
-        config = checked_settings(raw)
+        config = checked_settings(raw, preferences=True)
         ids = {"ai:" + p["id"] for p in db.profiles()}
         if any(m.startswith("ai:") and m not in ids for m in config["bots"]):
             raise ValueError("请为 AI 选择模型")
@@ -67,37 +164,65 @@ def create_app(session: Session):
 
     @app.get("/api/health")
     async def health():
-        return {"name": "river-club"}
+        return {
+            "name": "river-club",
+            "version": "0.2.0",
+            "policy": session.policy.version,
+        }
+
+    @app.get("/api/saves")
+    async def saves():
+        return db.saves()
 
     @app.get("/api/menu")
     async def menu():
         return dict(
-            settings=db.settings(),
-            profiles=db.profiles(),
+            settings=db.settings() if not session.game else None,
+            profiles=db.profiles() if not session.game else [],
             saves=db.saves(),
+            **effect_frame(),
             state=session.state(),
         )
 
+    @app.post("/api/effects")
+    async def effects(values: Effects, snapshot: bool = False):
+        nonlocal prefs, effects_revision
+        # A slider or switch updates only its own fields. No await between
+        # merging, persisting and publishing the corresponding revision.
+        merged = prefs.model_copy(update=values.model_dump(exclude_unset=True))
+        if merged != prefs:
+            db.effects(merged.model_dump())
+            prefs = merged
+            session.speed = prefs.speed
+            effects_revision += 1
+            session.broadcast(effect_frame())
+        return effect_frame() if snapshot else prefs
+
+    @app.get("/api/seats/{index}")
+    async def seat(
+        index: int, epoch: str, hidden: bool = False, revision: int | None = None
+    ):
+        # A delayed pre-showdown request must never be upgraded to a reply
+        # with the final chip balance, win rate or net result.
+        if revision is not None and revision != session.revision:
+            return JSONResponse({"detail": "席位数据已更新"}, 409)
+        return session.seat_info(index, epoch, hidden)
+
+    @app.get("/api/settings")
+    async def current_settings():
+        current = db.settings()
+        return dict(
+            settings=current,
+            profiles=db.profiles(),
+            settings_version=settings_version(current),
+        )
+
     @app.post("/api/settings")
-    async def settings(data: dict):
-        return db.settings(checked(data))
+    async def settings(data: dict, expected: str | None = None):
+        return db.settings(checked(data), expected=expected)
 
     @app.post("/api/profiles")
     async def profile(config: Profile, test: bool = False):
-        u = urlsplit(config.url)
-        if (
-            not u.hostname
-            or u.username
-            or u.password
-            or u.query
-            or u.fragment
-            or not (
-                u.scheme == "https"
-                or u.scheme == "http"
-                and u.hostname in ("127.0.0.1", "localhost", "::1")
-            )
-        ):
-            raise ValueError("Base URL 请使用 HTTPS 或本机 HTTP，且不含凭据、查询参数")
         if test:
             try:
                 async with asyncio.timeout(12):
@@ -129,12 +254,17 @@ def create_app(session: Session):
         ):
             raise ValueError("请求格式无效")
         if data["op"] == "new":
+            # A second window may have changed a model or the table size
+            # since the last menu load. Keep explicit settings for old clients.
+            if "settings" not in data:
+                data["settings"] = db.settings() or initial_settings()
             data["settings"] = checked(data["settings"])
+        version = session.version
         if data["op"] == "save":
             await session.save(data["version"])
         else:
             session.command(data)
-        return session.state()
+        return session.response() if version != session.version else session.state()
 
     @app.websocket("/api/live")
     async def ws(socket: WebSocket):
@@ -145,9 +275,14 @@ def create_app(session: Session):
 
         async def send(q):
             while True:
-                await socket.send_json(await q.get())
+                message = await q.get()
+                try:
+                    await socket.send_json(message)
+                finally:
+                    q.task_done()
 
         with session.subscribe() as queue:
+            queue.put_nowait(effect_frame())
             task = asyncio.create_task(send(queue))
             try:
                 while True:

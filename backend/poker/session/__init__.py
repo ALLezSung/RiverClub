@@ -4,11 +4,26 @@ import asyncio
 import random
 import secrets
 from contextlib import contextmanager
+from copy import deepcopy
 from time import monotonic
 
-from ..agents import local, model
+from ..agents import model
+from ..agents.randomness import decision_seed
+from ..agents.registry import current
+from ..analysis.archive import capture
+from ..analysis.career import Result
+from ..analysis.schema import DamagedCareer
 from ..engine import Game, InvalidAction
+from ..engine.settings import draw_settings
+from ..tournament import Progress
 from .decisions import before_deadline
+from .delivery import PendingSave, enqueue
+from .events import Before
+from .feed import HandFeed
+
+
+class AccountingError(ValueError):
+    """No action has been published and the prior position remains playable."""
 
 
 class Session:
@@ -18,10 +33,11 @@ class Session:
         decide=model.request,
         timeout=12,
         delay=lambda: random.uniform(1, 3),
-        local_choice=local.choose,
+        local_choice=None,
     ):
         self.instance = secrets.token_hex(8)
-        self.local_choice = local_choice
+        self.policy = current()
+        self.local_choice = local_choice or self.policy.choose
         self.store = store
         self.decide = decide
         self.timeout = timeout
@@ -31,9 +47,16 @@ class Session:
         self.task = None
         self.pending = None
         self.revision = 0
+        self.last_input = 0
         self.epoch = secrets.token_hex(8)
         self.fast = self.spectate = False
         self.notice = ""
+        self.progress = None
+        self.feed = HandFeed()
+        self.speed = 1.0
+        self.batch = []
+        self.runout_start = None
+        self.starred = False
 
     @property
     def version(self):
@@ -44,16 +67,35 @@ class Session:
             instance=self.instance,
             revision=self.revision,
             version=self.version,
-            game=self.game.view() if self.game else None,
+            game=self.feed.view(self.game) if self.game else None,
             spectate=self.spectate,
+            starred=self.starred,
             fast=self.fast,
             saving=bool(self.pending),
             notice=self.notice,
         )
 
+    def response(self):
+        # Initial menu and new subscriptions never contain past cues.
+        return {**self.state(), "cues": self.batch}
+
+    def seat_info(self, index, epoch, hidden=False):
+        g = self.game
+        if not g or epoch != self.epoch or not 1 <= index < len(g.seats):
+            raise ValueError("当前席位不存在")
+        seat = g.seats[index]
+        if hidden:
+            return dict(
+                mode="ai" if seat.mode.startswith("ai:") else seat.mode,
+                style=g.settings["styles"][index - 1],
+            )
+        records = self.feed.records or self.progress.records
+        chips = seat.chips - (seat.won if self.feed.reveal is not None else 0)
+        return records[index].public(chips, g.big)
+
     @contextmanager
     def subscribe(self):
-        q = asyncio.Queue(maxsize=1)
+        q = asyncio.Queue(maxsize=8)
         self.clients.add(q)
         try:
             q.put_nowait(self.state())
@@ -61,47 +103,181 @@ class Session:
         finally:
             self.clients.discard(q)
 
-    def report(self):
+    def report(self, cues=None):
+        self.batch = cues or []
         self.revision += 1
-        for q in self.clients:
-            if q.full():
-                q.get_nowait()
-            q.put_nowait(self.state())
+        if self.clients:
+            self.broadcast(self.response())
 
-    def replace(self, g=None, spectate=False):
+    def broadcast(self, message):
+        for q in self.clients:
+            enqueue(q, message)
+
+    def replace(self, g=None, spectate=False, progress=None, *, new=False):
         if self.pending:
             raise ValueError("当前正在等待存档完成")
+        # Read everything the replacement needs before retiring a live game.
+        # A failed favorite lookup must leave its turn, epoch and task intact.
+        next_progress = progress or (Progress.begin(g) if g else None)
+        starred = bool(
+            g and progress and g.done and self.store.journal.exists(progress.hand_key)
+        )
         if self.task:
             self.task.cancel()
         self.game, self.spectate, self.fast = g, spectate, False
         self.epoch = secrets.token_hex(8)
         self.notice = ""
+        self.feed = HandFeed()
+        self.runout_start = None
+        self.progress, self.starred = next_progress, starred
         self.task = asyncio.create_task(self.run()) if g else None
-        self.report()
+        if new:
+            self._publish(None)
+        else:
+            self.report()
+
+    def _publish(self, before):
+        g = self.game
+        if not self.progress:
+            self.progress = Progress.begin(g)
+        # Prepare all projections privately. Neither a reveal nor its sounds
+        # are visible until the accounting transaction has succeeded.
+        feed = HandFeed()
+        cues = feed.commit(g, before, self.progress.records, self.fast)
+        if g.done and self.progress.closed < g.hand:
+            hand = Result.from_game(g)
+            if hand:
+                try:
+                    self.progress.generation = self.store.journal.record(
+                        self.progress.hand_key, self.progress.generation, hand
+                    )
+                except DamagedCareer as exc:
+                    raise AccountingError(
+                        "统计损坏，已保留行动前的牌局。请保存游戏并在玩家档案中处理"
+                    ) from exc
+                except Exception as exc:
+                    raise AccountingError(
+                        "统计未能写入，已保留行动前的牌局，请重试"
+                    ) from exc
+            self.progress.finish(g)
+        self.feed = feed
+        self.runout_start = self.revision + 1 if feed.reveal is not None else None
+        self.finish_pending()
+        self.report(cues)
+
+    @contextmanager
+    def _checkpoint(self):
+        # A session owns exactly one live Game object. Preserve its identity
+        # for a pending bot turn, while keeping a reversible copy of the hand.
+        g = self.game
+        if g.seats[0].rank:
+            yield  # watching and fast-forward cannot write a career entry
+            return
+        old = deepcopy(g)
+        progress = deepcopy(self.progress)
+        starred, notice = self.starred, self.notice
+        try:
+            yield
+        except AccountingError:
+            vars(g).update(vars(old))
+            self.progress, self.starred, self.notice = progress, starred, notice
+            raise
+
+    def _next(self):
+        with self._checkpoint():
+            self.game.start()
+            self.progress.next_hand()
+            self.starred = False
+            self.notice = ""
+            self._publish(None)
+
+    def _act(self, choice, fallback=None, notice=""):
+        with self._checkpoint():
+            before = Before.capture(self.game)
+            try:
+                self.game.act(*choice)
+            except InvalidAction:
+                if fallback is None:
+                    raise
+                self.game.act(*fallback)
+                notice = "非法动作，已自动过牌或弃牌"
+            self.notice = notice
+            self._publish(before)
+
+    def _same_hand(self, cmd, earliest):
+        # Timers and opponents may advance a hand while a click is in flight.
+        version = cmd.get("version")
+        if (
+            earliest is None
+            or not self.game
+            or type(cmd.get("hand")) is not int
+            or self.game.hand != cmd["hand"]
+            or not isinstance(version, str)
+        ):
+            return False
+        epoch, _, revision = version.partition("-")
+        return (
+            epoch == self.epoch
+            and revision.isascii()
+            and revision.isdecimal()
+            and len(revision) <= 18
+            and earliest <= int(revision) <= self.revision
+        )
 
     def command(self, cmd):
+        previous = self.revision
+        self._apply(cmd)
+        if self.revision != previous:
+            self.last_input = self.revision
+
+    def _apply(self, cmd):
         op = cmd["op"]
         g = self.game
-        if cmd.get("version") != self.version:
-            raise ValueError("牌局已更新，请查看当前行动")
+        if op == "skip" and "hand" in cmd:
+            if not self._same_hand(cmd, self.runout_start):
+                raise ValueError("跑牌已经切换")
+            if self.feed.reveal is None:
+                return  # already revealed or skipped by a second window
+        elif cmd.get("version") != self.version:
+            # Confirming exit can race an automatic move. Never dismiss
+            # anything another player window has done, nor a different hand.
+            if op != "menu" or not self._same_hand(cmd, self.last_input):
+                raise ValueError("牌局已更新，请查看当前行动")
         if self.pending:
             raise ValueError("正在保存")
         if op == "new":
-            self.store.settings(cmd["settings"])
-            self.replace(Game(cmd["settings"], secrets.randbits(128)))
+            config = draw_settings(cmd["settings"], secrets.choice)
+            game = Game(config, secrets.randbits(128))
+            self.store.settings(cmd["settings"], implicit=True)
+            self.replace(game, new=True)
             return
         if op == "load":
-            self.replace(*self.store.load(cmd["id"]))
+            self.replace(*self.store.resume(cmd["id"]))
             return
         if op == "menu":
             self.replace()
             return
         if not g:
             raise ValueError("没有进行中的比赛")
+        if self.feed.reveal is not None:
+            if op != "skip":
+                raise ValueError("请等待演出或跳过")
+            self.notice = ""
+            self.feed.step(g, skip=True)
+            self.report([dict(kind="skip")])
+            return
+        if op == "star" and g.done and (not self.fast or len(g.alive()) == 1):
+            self.store.journal.star(self.progress.hand_key, capture(g))
+            self.starred = True
+            self.notice = ""
+            self.report()
+            return
         if op == "act" and g.actor == 0:
-            g.act(cmd["action"], cmd.get("to", 0))
-        elif op == "next" and g.done and not g.seats[0].rank:
-            g.start()
+            self._act((cmd["action"], cmd.get("to", 0)))
+            return
+        if op == "next" and g.done and not g.seats[0].rank:
+            self._next()
+            return
         elif (
             op in ("watch", "fast")
             and g.seats[0].rank
@@ -123,22 +299,28 @@ class Session:
 
     async def save(self, version):
         g = self.game
-        if g is None or version != self.version or self.fast:
+        if self.pending is not None:
+            return await self.pending.wait(version, self.version)
+        if (
+            g is None
+            or version != self.version
+            or (self.fast and not (g.done and len(g.alive()) == 1))
+        ):
             raise ValueError("无法保存此牌局")
-        if not g.done and g.seats[g.actor].mode.startswith("ai:"):
-            if self.pending is None:
-                self.pending = asyncio.get_running_loop().create_future()
-                self.report()
-            return await asyncio.shield(self.pending)
-        return self.store.save(g, self.spectate)
+        if (
+            not g.done
+            and g.seats[g.actor].mode.startswith("ai:")
+            and not (self.task and self.task.done())
+        ):
+            self.pending = PendingSave(version)
+            self.report()
+            return await self.pending.wait(version, self.version)
+        return self.store.save(g, self.spectate, self.progress)
 
     def finish_pending(self):
         if self.pending:
-            f, self.pending = self.pending, None
-            try:
-                f.set_result(self.store.save(self.game, self.spectate))
-            except Exception:
-                f.set_exception(ValueError("写入失败，原存档未改变"))
+            waiting, self.pending = self.pending, None
+            waiting.persist(self.store, self.game, self.spectate, self.progress)
 
     async def bot(self):
         g = self.game
@@ -146,10 +328,11 @@ class Session:
         epoch = self.epoch
         mode = g.seats[i].mode
         v = g.view(i)
+        v["style"] = g.settings["styles"][i - 1]
         t = monotonic()
         pause = self.delay()
         fallback = ("check" if v["legal"]["check"] else "fold", 0)
-        self.notice = ""
+        notice = ""
         remote = mode.startswith("ai:") and not self.fast
         if remote:
             try:
@@ -158,31 +341,38 @@ class Session:
                 )
             except Exception:
                 choice = fallback
-                self.notice = "模型未返回有效动作，已自动过牌或弃牌"
+                notice = "未收到有效动作，已自动过牌或弃牌"
         else:
             if mode.startswith("ai:"):
                 mode = "hard"
-            choice = self.local_choice(v, mode, f"{g.seed}/{g.hand}/{len(g.events)}")
+            choice = self.local_choice(
+                v, mode, decision_seed(g.seed, g.hand, len(g.events))
+            )
         if not self.fast:
             await asyncio.sleep(max(0, pause - (monotonic() - t)))
         if epoch != self.epoch or g.actor != i or (remote and self.fast):
             return
         try:
-            g.act(*choice)
-        except InvalidAction:
-            g.act(*fallback)
-            self.notice = "非法动作，已自动过牌或弃牌"
-        self.finish_pending()
-        self.report()
+            self._act(choice, fallback, notice)
+        except AccountingError:
+            # Retry only the local commit. Never request another model answer
+            # or restart the original deadline for a transient write failure.
+            await asyncio.sleep(0.25)
+            if epoch == self.epoch and g.actor == i and not (remote and self.fast):
+                self._act(choice, fallback, notice)
 
     async def run(self):
         try:
             await self._advance()
-        except Exception:
+        except Exception as exc:
             if self.pending:
-                self.pending.set_exception(ValueError("行动未完成，未写入存档"))
+                self.pending.abort()
                 self.pending = None
-            self.notice = "牌局暂停，请返回主菜单重新加载"
+            self.notice = (
+                str(exc)
+                if isinstance(exc, AccountingError)
+                else "牌局暂停，请返回主菜单重新加载"
+            )
             self.report()
             raise
 
@@ -191,6 +381,19 @@ class Session:
         while self.game is g:
             if (not self.clients and not self.pending) or g.actor == 0:
                 await asyncio.sleep(0.08)
+            elif self.feed.reveal is not None:
+                feed = self.feed
+                start = monotonic()
+                await asyncio.sleep(0.035)
+                if self.clients and feed is self.feed and feed.reveal is not None:
+                    feed.wait -= (monotonic() - start) * self.speed
+                    if feed.wait <= 0:
+                        self.report(feed.step(g))
+            elif self.feed.lead_in > 0 and not (self.pending or self.fast):
+                feed, start = self.feed, monotonic()
+                await asyncio.sleep(0.035)
+                if self.clients and feed is self.feed:
+                    feed.lead_in -= (monotonic() - start) * self.speed
             elif g.done:
                 if len(g.alive()) == 1:
                     return
@@ -198,10 +401,18 @@ class Session:
                     await asyncio.sleep(0.1)
                     continue
                 if not self.fast:
-                    await asyncio.sleep(2.6)
-                if g.done:
-                    g.start()
-                    self.report()
+                    # Spectators see the full payout of multi-pot hands.
+                    left = 1.95 + 0.75 * len(g.pots) + 0.8 * (len(g.alive()) == 2)
+                    while left > 0 and g.done and self.game is g:
+                        start = monotonic()
+                        await asyncio.sleep(0.06)
+                        if self.clients:
+                            left -= (monotonic() - start) * self.speed
+                if g.done and self.clients:
+                    self._next()
             else:
                 await self.bot()
-            await asyncio.sleep(0.001 if self.fast else 0.02)
+            if self.fast:
+                await asyncio.sleep(0.001)
+            else:
+                await asyncio.sleep(0)

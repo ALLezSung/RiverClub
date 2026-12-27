@@ -1,0 +1,242 @@
+"""Exercise a local Windows release, including a restart, with disposable data.
+
+Run from a development environment, pointing at a trusted extracted release.
+This refuses to start if the normal game port is occupied.
+"""
+
+import argparse
+import errno
+import json
+import os
+import socket
+import subprocess
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.request import ProxyHandler, build_opener
+
+from playwright.sync_api import sync_playwright
+
+from .workspace import temporary_directory
+
+ADDRESS = ("127.0.0.1", 8765)
+URL = "http://%s:%d" % ADDRESS
+HEALTH = {"name": "river-club", "version": "0.2.0", "policy": "river-mccfr-v2"}
+
+
+def check_available():
+    with socket.socket() as check:
+        check.bind(ADDRESS)
+
+
+def wait_until_stopped():
+    # A Windows venv launcher can exit slightly before its worker releases the
+    # listener. Poll only after terminating our own test process. Never reuse
+    # the socket or send a request to an unexpected instance.
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            check_available()
+            return
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.025)
+
+
+@contextmanager
+def server(root, data):
+    check_available()
+    env = os.environ.copy()
+    for variable in ("RIVER_POLICY", "PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
+        env.pop(variable, None)
+    env.update(RIVER_DATA=data, NO_PROXY="*")
+    runtime = root / "runtime/python.exe"
+    if runtime.is_file():
+        # No Python, Node, uv, npm, pip or other dev tools on PATH.
+        env["PATH"] = str(Path(env["SYSTEMROOT"]) / "System32")
+        cmd = [str(runtime), "-I", "-B"]
+    else:
+        cmd = [str(root / ".venv/Scripts/python.exe"), "-B"]
+    flags = subprocess.CREATE_NO_WINDOW
+    process = subprocess.Popen(
+        [*cmd, "scripts/launch.py", "--no-browser"],
+        cwd=root,
+        env=env,
+        creationflags=flags,
+    )
+    try:
+        opener = build_opener(ProxyHandler({}))
+        for _ in range(100):
+            if process.poll() is not None:
+                raise RuntimeError(f"release exited with {process.returncode}")
+            try:
+                with opener.open(URL + "/api/health", timeout=0.5) as response:
+                    assert json.load(response) == HEALTH
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise TimeoutError("backend did not start")
+        # Exercise Start.bat's runtime selection and duplicate-launch branch.
+        probe = subprocess.run(
+            [env["COMSPEC"], "/d", "/c", "Start.bat", "--no-browser"],
+            cwd=root,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=12,
+            creationflags=flags,
+        )
+        assert probe.returncode == 0 and b"already running" in probe.stdout, (
+            probe.stdout,
+            probe.stderr,
+        )
+        yield
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=10)
+        wait_until_stopped()
+
+
+def run(root):
+    assert os.name == "nt"
+    errors = []
+    externals = []
+    resources = set()
+    with temporary_directory() as data, sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge", headless=True)
+        try:
+            for boot in (1, 2):
+                with server(root, data):
+                    page = browser.new_page(viewport=dict(width=1366, height=768))
+                    page.set_default_timeout(12500)
+
+                    def local(route):
+                        request = route.request
+                        if request.url.startswith(URL + "/"):
+                            resources.add(request.url[len(URL) :])
+                            route.continue_()
+                        else:
+                            externals.append(request.url)
+                            route.abort()
+
+                    page.route("**/*", local)
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    page.on(
+                        "websocket",
+                        lambda ws: (
+                            externals.append(ws.url)
+                            if not ws.url.startswith(URL.replace("http:", "ws:") + "/")
+                            else None
+                        ),
+                    )
+                    page.on(
+                        "response",
+                        lambda r: (
+                            errors.append((r.status, r.url))
+                            if r.status >= 400
+                            else None
+                        ),
+                    )
+
+                    def click(label):
+                        page.get_by_text(label, exact=True).first.click()
+
+                    if boot == 1:
+                        assert page.request.get(URL + "/api/saves").json() == []
+                        # Exercise Windows secret storage on the portable Python.
+                        # No network probe or AI player is selected.
+                        profile = page.request.post(
+                            URL + "/api/profiles",
+                            data=dict(
+                                name="Offline QA",
+                                url="http://127.0.0.1:1/v1",
+                                model="qa",
+                                key="portable-test-value",
+                            ),
+                        )
+                        assert profile.ok
+                        profile_id = profile.json()["id"]
+                        assert page.request.post(
+                            URL + "/api/settings",
+                            data=dict(
+                                small=100,
+                                stack=20000,
+                                bots=["normal"],
+                                styles=["station"],
+                                interval=20,
+                            ),
+                        ).ok
+                        assert page.request.post(
+                            URL + "/api/effects", data={"ink": "four", "speed": 2}
+                        ).ok
+                    else:
+                        saved = page.request.get(URL + "/api/menu").json()["profiles"]
+                        assert saved == [
+                            dict(
+                                id=profile_id,
+                                name="Offline QA",
+                                url="http://127.0.0.1:1/v1",
+                                model="qa",
+                            )
+                        ]
+                        # Exercise the 2D fallback as well as the regular production renderer.
+                        page.add_init_script("""(()=>{
+                        Object.defineProperty(navigator,'gpu',{get:()=>undefined});
+                        const get=HTMLCanvasElement.prototype.getContext
+                        HTMLCanvasElement.prototype.getContext=function(type,...args){
+                        return /webgl/.test(type)?null:get.call(this,type,...args)}
+                        })()""")
+                    page.goto(URL)
+                    page.locator("nav button:enabled").first.wait_for()
+                    if boot == 1:
+                        click("新游戏")
+                    else:
+                        assert len(page.request.get(URL + "/api/saves").json()) == 1
+                        click("加载存档")
+                        page.locator(".saves button").first.click()
+                    page.locator(".scene canvas").wait_for()
+                    assert page.locator(".seat").count() == 2
+                    page.locator(".hole img").first.wait_for()
+                    page.locator(".rail:empty").wait_for()
+                    current = page.request.get(URL + "/api/menu").json()
+                    assert current["effects"]["ink"] == "four"
+                    game = current["state"]["game"]
+                    if boot == 1:
+                        click("保存游戏")
+                        page.get_by_text("已保存当前牌局").wait_for()
+                        hole = game["seats"][0]["hole"]
+                    else:
+                        assert game["seats"][0]["hole"] == hole
+                        assert page.locator(".scene canvas").evaluate(
+                            "c=>Boolean(c.getContext('2d'))"
+                        )
+                        page.locator(".result,.bar .mint,.bar .all").first.wait_for()
+                        if page.locator(".bar .mint").count():
+                            with page.expect_response("**/api/play") as action:
+                                page.locator(".bar .mint").click()
+                            assert action.value.ok
+                    page.wait_for_timeout(400)
+                    page.close()
+        finally:
+            browser.close()
+    assert not errors, (errors, externals)
+    assert not externals, externals
+    assert all(
+        "/audio/" + name in resources
+        for name in ["neon.wav", "velvet.wav", "podium.wav", "foley.wav", "clips.json"]
+    )
+    print(
+        "Isolated launch, duplicate Start.bat, test profile, settings, save, restart, load and 2D fallback OK.",
+        len(resources),
+        "local resources. External page requests:",
+        len(externals),
+    )
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("root", type=Path)
+    run(args.parse_args().root.resolve())

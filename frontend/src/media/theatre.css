@@ -1,0 +1,210 @@
+.obscured .app *,
+.obscured .app *::after {
+  animation-play-state: paused !important;
+}
+.app.crt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0px 3px,
+    #15082819 3px 4px
+  );
+}
+.night-air {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.game .night-air {
+  z-index: 0;
+  opacity: 0.64;
+}
+.night-air i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: #ffe3a2;
+  box-shadow: 0 0 6px #ffc588;
+  animation: drift linear infinite;
+}
+.mist {
+  position: absolute;
+  left: 3%;
+  width: 25%;
+  height: 4px;
+  top: 34%;
+  background: #f583cd24;
+  box-shadow:
+    -6vw -1vh #fc97cc17,
+    9vw 0.65vh #ffbabb19;
+  animation: cloud 32s linear infinite alternate;
+}
+.mist.east {
+  top: 28%;
+  left: 54%;
+  animation-delay: -24s;
+}
+.harbor-light {
+  position: absolute;
+  left: 69%;
+  top: 42%;
+  width: 11vw;
+  height: 4vh;
+  background: radial-gradient(ellipse, #ffe2b254, transparent 70%);
+  animation: breathe 4s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2vw, -13vh);
+  }
+}
+@keyframes cloud {
+  to {
+    transform: translateX(18vw);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.08;
+  }
+  to {
+    opacity: 0.82;
+  }
+}
+.app:not(.decor) :is(.glint, .waiting em) {
+  animation: none;
+}
+.decor .seat.active::after {
+  content: "";
+  position: absolute;
+  inset: -0.26cqw;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: 0 0 1cqw 0.12cqw #ffda58;
+  animation: breathe 0.9s ease-out infinite alternate;
+}
+.rail {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  user-select: none;
+}
+.rail > * {
+  position: absolute;
+  translate: -50% -50%;
+}
+.rail .flight {
+  width: 4.84cqw;
+  filter: drop-shadow(0 0.34cqw 0.1cqw #0a13256b);
+}
+.rail .flying-button {
+  bottom: auto;
+}
+.rail .flying-chips {
+  width: 2.68cqw;
+  image-rendering: pixelated;
+}
+.rail .cue-label {
+  top: 69%;
+  left: 50%;
+  background: #1a1235f5;
+  color: #ffe28c;
+  padding: 0.35cqw 1cqw 0.51cqw;
+  border-radius: 0.42cqw;
+  font:
+    800 1.4cqw/1.4 "Microsoft YaHei",
+    sans-serif;
+  box-shadow: 0 0.3cqw #0f102b;
+  text-align: center;
+  max-width: 66cqw;
+  width: max-content;
+}
+.table:has(.rail .cue-label:not([hidden])) .street {
+  visibility: hidden;
+}
+.rail .all-in,
+.rail .depart {
+  color: #ffab9d;
+}
+.rail .level {
+  color: #84ffcf;
+}
+.rail .champion,
+.rail .royal {
+  font-size: 1.98cqw;
+  letter-spacing: 0.12em;
+}
+.rail .confetti {
+  width: 0.38cqw;
+  height: 0.38cqw;
+}
+.decor .rail :is(.grade-2, .grade-3, .grade-4, .grade-5, .champion, .royal) {
+  outline: 0.18cqw solid #ffe690;
+}
+.decor .rail :is(.grade-3, .grade-4, .grade-5, .champion, .royal) {
+  box-shadow: 0 0 2cqw 0.32cqw #ffbb5c97;
+}
+.decor .rail .royal {
+  color: #fff;
+  background: linear-gradient(
+    120deg,
+    #742967 0 14%,
+    #b3396a 14% 25%,
+    #921657 25% 74%,
+    #b3396a 74% 85%,
+    #742967 85%
+  );
+  text-shadow: 0.19cqw 0.17cqw #4a1344;
+  outline: 0.25cqw double #ffda4c;
+}
+.decor .rail .flight {
+  box-shadow:
+    -0.6cqw 0.16cqw #d0c6ff24,
+    -1.24cqw 0.36cqw #f5e9ff12;
+}
+.pot.awarding {
+  outline: 0.15cqw solid #ffdd70;
+  outline-offset: 0.3cqw;
+  border-radius: 0.2cqw;
+}
+.counter {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  font:
+    bold 1.39cqw/1.25 Consolas,
+    monospace;
+  color: #fffcda;
+}
+.identity > div {
+  position: relative;
+}
+.equity {
+  display: block;
+  background: linear-gradient(90deg, #237b74, #298a73) no-repeat left;
+  color: #fffbe3;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #061023;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

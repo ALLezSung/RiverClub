@@ -1,23 +1,26 @@
 import { Plus, Check } from "lucide-react";
 import type { Setting, Profile } from "../types";
-import { modes } from "../types";
+import { styles, modes } from "../types";
 
 export function Settings({
   config,
   edit,
   initial,
-  open,
+  addModel,
   profiles,
   saveSettings,
 }: {
   config: Setting;
   edit: (v: Setting) => void;
   initial: Setting;
-  open: (key: string) => void;
+  addModel: () => void;
   profiles: Profile[];
   saveSettings: () => void;
 }) {
   const bots = config.bots;
+  // A migrated game may use an earlier custom blind outside today's presets.
+  const blinds = [1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000];
+  if (!blinds.includes(config.small)) blinds.push(config.small);
   return (
     <>
       <section className="fields">
@@ -28,6 +31,10 @@ export function Settings({
             onChange={(e) =>
               edit({
                 ...config,
+                styles: Array.from(
+                  { length: +e.target.value - 1 },
+                  (_, i) => config.styles[i] || "random",
+                ),
                 bots: Array.from(
                   { length: +e.target.value - 1 },
                   (_, i) => bots[i] || "normal",
@@ -58,11 +65,13 @@ export function Settings({
             value={config.small}
             onChange={(e) => edit({ ...config, small: +e.target.value })}
           >
-            {[1, 5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000].map((n) => (
-              <option key={n} value={n}>
-                {n} / {n * 2}
-              </option>
-            ))}
+            {blinds
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {n} / {n * 2}
+                </option>
+              ))}
           </select>
         </label>
         <label>
@@ -99,21 +108,58 @@ export function Settings({
       </section>
       <div className="between">
         <h3>电脑对手</h3>
-        <button className="text" onClick={() => open("model")}>
+        <button
+          className="text"
+          type="button"
+          onClick={() =>
+            edit({
+              ...config,
+              bots: bots.map(() => "random"),
+              styles: bots.map(() => "random"),
+            })
+          }
+        >
+          全部随机
+        </button>
+        <select
+          className="set-all"
+          aria-label="统一难度"
+          value=""
+          onChange={(e) =>
+            edit({ ...config, bots: bots.map(() => e.target.value) })
+          }
+        >
+          <option value="" disabled>
+            统一难度
+          </option>
+          {Object.keys(modes)
+            .filter((m) => m !== "ai" && m !== "human")
+            .map((m) => (
+              <option key={m} value={m}>
+                {modes[m]}
+              </option>
+            ))}
+          {profiles.map((p) => (
+            <option key={p.id} value={"ai:" + p.id}>
+              AI · {p.name}
+            </option>
+          ))}
+        </select>
+        <button className="text" onClick={addModel}>
           <Plus />
           添加模型
         </button>
       </div>
       <section className="bots">
         {bots.map((m, i) => (
-          <label key={i}>
+          <div className="cpu" key={i}>
             <span>CPU 0{i + 1}</span>
             <select
-              aria-label={"电脑 " + (i + 1)}
+              aria-label={"电脑 " + (i + 1) + " 难度"}
               value={m}
               onChange={(e) => {
                 if (e.target.value === "ai") {
-                  open("model");
+                  addModel();
                   return;
                 }
                 edit({
@@ -122,7 +168,7 @@ export function Settings({
                 });
               }}
             >
-              {["easy", "normal", "hard"].map((v) => (
+              {["random", "easy", "normal", "hard"].map((v) => (
                 <option key={v} value={v}>
                   {modes[v]}
                 </option>
@@ -134,7 +180,25 @@ export function Settings({
               ))}
               <option value="ai">AI · 添加模型…</option>
             </select>
-          </label>
+            <select
+              aria-label={"电脑 " + (i + 1) + " 风格"}
+              value={config.styles[i]}
+              onChange={(e) =>
+                edit({
+                  ...config,
+                  styles: config.styles.map((v, j) =>
+                    i === j ? e.target.value : v,
+                  ),
+                })
+              }
+            >
+              {Object.entries(styles).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
         ))}
       </section>
       <div className="buttons">

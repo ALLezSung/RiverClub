@@ -1,0 +1,42 @@
+{
+  "sha256": "68ba4b8087e189ca788f2ab45adf7eb4f9fc0f250e42bc7706c3f89af537f2f3",
+  "identical_bytes": true,
+  "repeat": {
+    "buckets": 24,
+    "river": 4000000,
+    "turn": 1800000,
+    "preflop_samples": 32768,
+    "seed": 8156,
+    "jobs": 6,
+    "training_seconds": 102.217,
+    "final_street_br": {
+      "2": 0.0012472,
+      "5": 0.0049673,
+      "12": 0.010028,
+      "32": 0.0116548,
+      "100": 0.0122227
+    },
+    "coverage": {
+      "R": {
+        "total": 10560,
+        "observed": 3729
+      },
+      "T": {
+        "total": 1152,
+        "observed": 1023
+      }
+    },
+    "validation_included_seconds": 102.287,
+    "bytes": 184088
+  },
+  "bucket_repeat": {
+    "matched_trials": 30,
+    "seconds": 28.96,
+    "mean_gap": {
+      "24": 0.05342,
+      "36": 0.073635,
+      "48": 0.089354
+    },
+    "choice": 24
+  }
+}

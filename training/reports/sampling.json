@@ -1,0 +1,102 @@
+{
+  "inputs": {
+    "backend/poker/agents/abstraction.py": "03648f97c4c3bcc6013fac0c977b680189a1b87cb97f258b6434e27eee58b8db",
+    "backend/poker/agents/local.py": "049c365c65a965893f60b45fc1830441e294912ff742801012a96bcd50e18881",
+    "backend/poker/agents/policy.json": "19a099a288795b993e71cde5e435a314cbf909a90ecb81993720bb14b1884a45",
+    "backend/poker/agents/price.py": "1792aeee7bcff3dfa2133f2521508fe7697e73d76d078a4f832f76061b0e1fd4",
+    "backend/poker/agents/randomness.py": "3748842981272b01271ec796b41af83457d8047806d7556e58dfc864548e6cd1",
+    "backend/poker/agents/v2/__init__.py": "c22740368d6e0cd69c513955aaccfc3e3b9bab1c58ab5ebaafb02b1a61a4c5b6",
+    "backend/poker/agents/v2/actions.py": "c97c7cc1a806660667551a097bcc3622766d2faf60fb7ee0554e9dc85c8893dc",
+    "backend/poker/agents/v2/bundle.py": "3b77df4e7f873344a0d4b7e44dd99c1e5db45cf8aca535319d2d83355ba078f0",
+    "backend/poker/agents/v2/chart.py": "53f02a13d3758a466f28c4e0338dda619c77826b697b07d4147e7656ee4afc09",
+    "backend/poker/agents/v2/continuation.py": "8a025400de57a9a4ebb98200c655e66f8a8004459f3cf001364bce6146c619c9",
+    "backend/poker/agents/v2/equity.py": "304cc3c35fe9a14c18a8849a5765cbf9f775fdcf3dc0fa745abd5e0cc09e1162",
+    "backend/poker/agents/v2/game.py": "901c411ec95d3bb6b2cc47285474794a7d3cfb9536370d234122c04fa33dddc3",
+    "backend/poker/agents/v2/policy.py": "6829768266eda5729f81ad9fd786d16339f8d226a2a3b65e10ca5832cbca96dc",
+    "backend/poker/agents/v2/policy_v2.json": "68ba4b8087e189ca788f2ab45adf7eb4f9fc0f250e42bc7706c3f89af537f2f3",
+    "backend/poker/agents/v2/profiles.py": "3d08e6e1bd7f2c9d43dd7ceb9792c3c4d6cf645f5d1ea8f05936fbcbbb8c01d2",
+    "backend/poker/agents/v2/ranges.py": "5f74dd4ba891af10e02533bb44b46bb4f3b6be37a1c2183d6c9f1634cbe63629",
+    "backend/poker/agents/v2/ranks.py": "4e46f7a9710a30caa4383b468b0d41356f2efdb8a45adfd550d995f02c75be27",
+    "backend/poker/agents/v2/spot.py": "5329384484ef8fc65b5871900db84005e6236778755cd9d46cd89e00847a24d0",
+    "backend/poker/agents/v2/texture.py": "eacdda07fac5dc3071ff17a01e2fd9c1ec95883c4f2d45a1a0fabe54b02a9b69",
+    "backend/poker/engine/__init__.py": "4bfa98af58867046e4dea38d8b9c8ff03087834226459c64488fc6f464f68df0",
+    "backend/poker/engine/betting.py": "9f758890259ce0d8019633721ba65cf08b642f9fe59807bfe712ff1d4edcbecd",
+    "backend/poker/engine/line.py": "2effae4c5cb304d6377b228cbed6598a1fd6a66dc7c43bdca78fa29f28f8bb0b",
+    "backend/poker/engine/positions.py": "02a8399911af3876413430642966a32e79efcc4670205bc705e230236cd7754a",
+    "backend/poker/engine/settings.py": "65ab587976627b3cb50018ef526b7b707734f3fcc83a2e442f6420c1c7de07d0",
+    "backend/poker/engine/settlement.py": "5e1ca2596ca92eee00c8f6cfa5866295f0c68809d3942b858a0db62c0768c4b7",
+    "training/arena.py": "ca6b2063e62209b6fe367c39ee85fd447702c86a4cb865dabb9e322ba6d7d806",
+    "training/fixtures.py": "d99c28a7dd5e074a43bbeac2d6d80f6ff5cedf08ee0a83b13825653bf2bbcf9f",
+    "training/opponents.py": "1adf63ea108abf76c5e7e4325f097621dbd7170099fb2fc74f0245562d4a755a",
+    "training/sampling.py": "c82fa3e00a11177f0b16dcacdf71c50ae45a6f2e54be7e29981690a93dd1ac6a"
+  },
+  "views": {
+    "3": 18,
+    "0": 18,
+    "1": 18,
+    "2": 18
+  },
+  "reference": 4096,
+  "rows": {
+    "0.15/20": {
+      "n": 288,
+      "mae": 0.086994,
+      "median_ms": 0.5433,
+      "p95_ms": 1.4701
+    },
+    "0.15/32": {
+      "n": 288,
+      "mae": 0.074229,
+      "median_ms": 0.7562,
+      "p95_ms": 2.0621
+    },
+    "0.62/32": {
+      "n": 288,
+      "mae": 0.063657,
+      "median_ms": 0.8582,
+      "p95_ms": 2.3021
+    },
+    "0.62/52": {
+      "n": 288,
+      "mae": 0.052875,
+      "median_ms": 1.3241,
+      "p95_ms": 3.3581
+    },
+    "0.62/64": {
+      "n": 288,
+      "mae": 0.05006,
+      "median_ms": 1.6497,
+      "p95_ms": 4.0846
+    },
+    "1.0/32": {
+      "n": 288,
+      "mae": 0.048325,
+      "median_ms": 1.0882,
+      "p95_ms": 3.2935
+    },
+    "1.0/64": {
+      "n": 288,
+      "mae": 0.032006,
+      "median_ms": 1.9681,
+      "p95_ms": 6.8245
+    },
+    "1.0/96": {
+      "n": 288,
+      "mae": 0.027593,
+      "median_ms": 2.9558,
+      "p95_ms": 9.5821
+    },
+    "1.0/112": {
+      "n": 288,
+      "mae": 0.026075,
+      "median_ms": 3.3486,
+      "p95_ms": 10.7462
+    },
+    "1.0/160": {
+      "n": 288,
+      "mae": 0.02327,
+      "median_ms": 4.966,
+      "p95_ms": 16.1488
+    }
+  }
+}

@@ -8,20 +8,22 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 import uvicorn
 
 ROOT = Path(__file__).resolve().parents[1]
 URL = "http://127.0.0.1:8765"
 DEV = "http://127.0.0.1:5173"
+# The local readiness probes must never use a configured HTTP proxy.
+local = build_opener(ProxyHandler({}))
 os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 
 
 def running():
     try:
-        with urlopen(URL + "/api/health", timeout=0.5) as result:
+        with local.open(URL + "/api/health", timeout=0.5) as result:
             return json.load(result).get("name") == "river-club"
     except Exception:
         return False
@@ -30,7 +32,7 @@ def running():
 def show(url):
     for _ in range(70):
         try:
-            with urlopen(url, timeout=0.5):
+            with local.open(url, timeout=0.5):
                 webbrowser.open(url)
                 return
         except OSError:
@@ -38,6 +40,8 @@ def show(url):
 
 
 if __name__ == "__main__":
+    from backend.poker.api import SERVER_LOOP
+
     dev = "--dev" in sys.argv
     url = DEV if dev else URL
     if running():
@@ -58,6 +62,7 @@ if __name__ == "__main__":
             "backend.poker.web:app",
             host="127.0.0.1",
             port=8765,
+            loop=SERVER_LOOP,
             reload=dev,
             reload_dirs=["backend"] if dev else None,
             access_log=False,

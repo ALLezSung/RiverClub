@@ -1,20 +1,16 @@
 """Run after a frontend build with python -m tests.browser_smoke. Uses a temporary DB."""
 
 import os
-import time
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from threading import Thread
 
-import uvicorn
-from playwright.sync_api import sync_playwright
+from .edge import browser_game
+from .workspace import QA
 
 
-def exercise(page, session):
+def exercise(page, session, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(6000)
-    page.goto("http://127.0.0.1:18768")
+    page.goto(url)
 
     def click(label):
         page.get_by_text(label, exact=True).first.click()
@@ -22,7 +18,7 @@ def exercise(page, session):
     def snap(name):
         if os.getenv("RIVER_QA"):
             page.wait_for_timeout(550)
-            page.screenshot(path=str(Path(os.environ["RIVER_QA"]) / (name + ".png")))
+            page.screenshot(path=QA / (name + ".png"))
 
     def leave():
         click("回到主菜单")
@@ -32,7 +28,7 @@ def exercise(page, session):
     page.wait_for_selector("nav button:enabled")
     snap("lobby")
     for n in (8, 2, 6):
-        click("初始游戏设置")
+        click("游戏设置")
         page.locator("select").first.select_option(str(n))
         click("保存设置")
         page.wait_for_selector("article", state="detached")
@@ -43,8 +39,19 @@ def exercise(page, session):
         click("保存游戏")
         page.get_by_text("已保存当前牌局").wait_for()
         leave()
+
+        def delayed_saves(route):
+            # A slow list request must not leave the last game's save clickable.
+            response = route.fetch()
+            page.wait_for_timeout(120)
+            assert not page.locator(".saves button").count()
+            route.fulfill(response=response)
+
+        page.route("**/api/saves", delayed_saves, times=1)
         click("加载存档")
-        page.locator(".saves button").first.click()
+        first = page.locator(".saves button").first
+        assert f"{n} 人桌" in first.inner_text()
+        first.click()
         page.wait_for_selector(".scene canvas")
         assert page.locator(".seat").count() == n
         leave()
@@ -57,7 +64,7 @@ def exercise(page, session):
         assert response.ok
         page.wait_for_selector(".scene canvas")
         result = page.request.post(
-            "http://127.0.0.1:18768/api/play",
+            url + "/api/play",
             data={"op": "menu", "version": response.json()["version"]},
         )
         assert result.ok, result.text()
@@ -108,35 +115,19 @@ def exercise(page, session):
 
 
 def run():
-    with TemporaryDirectory() as folder:
-        os.environ["RIVER_DATA"] = folder
-        from backend.poker.web import app, session
+    # Keep a legal action open through save/load and guarantee a flop on
+    # a check/call line. Full policy games run in endurance_qa.
+    def continue_hand(view, _mode, _seed):
+        return ("check" if view["legal"]["check"] else "call", 0)
 
-        server = uvicorn.Server(uvicorn.Config(app, port=18768, log_level="warning"))
-        thread = Thread(target=server.run, daemon=True)
-        thread.start()
-        try:
-            for _ in range(80):
-                if server.started:
-                    break
-                time.sleep(0.1)
-            assert server.started
-            with sync_playwright() as p:
-                browser = p.chromium.launch(
-                    channel="msedge",
-                    headless=True,
-                    args=["--enable-unsafe-swiftshader"],
-                )
-                try:
-                    exercise(
-                        browser.new_page(viewport={"width": 1366, "height": 768}),
-                        session,
-                    )
-                finally:
-                    browser.close()
-        finally:
-            server.should_exit = True
-            thread.join(5)
+    with browser_game(delay=lambda: 0.12, local_choice=continue_hand) as (
+        session,
+        browser,
+        url,
+    ):
+        exercise(
+            browser.new_page(viewport={"width": 1366, "height": 768}), session, url
+        )
 
 
 if __name__ == "__main__":

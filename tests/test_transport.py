@@ -10,6 +10,38 @@ from backend.poker.session import Session
 from backend.poker.storage import Store
 
 
+def test_latest_save_list_is_fresh_even_on_equal_timestamps(tmp_path, monkeypatch):
+    db = Store(tmp_path / "a.db")
+    session = Session(db)
+    games = [
+        Game(dict(small=100, stack=20000, bots=["normal"] * count, interval=20), 7)
+        for count in (7, 1, 5)
+    ]
+
+    async def exercise():
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app(session)),
+            base_url="http://127.0.0.1",
+        ) as client:
+            assert (await client.get("/api/saves")).json() == []
+            saved = []
+            with monkeypatch.context() as patch:
+                patch.setattr("backend.poker.storage.time.time", lambda: 42)
+                for game in games:
+                    saved.append(db.save(game, False))
+            rows = (await client.get("/api/saves")).json()
+            assert rows == (await client.get("/api/menu")).json()["saves"]
+            assert [v["id"] for v in rows] == saved[::-1]
+            assert all(set(v) == {"id", "stamp", "title"} for v in rows)
+            assert len(db.load(rows[0]["id"])[0].seats) == 6
+            foreign = await client.get(
+                "/api/saves", headers={"origin": "https://example.org"}
+            )
+            assert foreign.status_code == 403
+
+    asyncio.run(exercise())
+
+
 def test_invalid_payload_and_stale_save(tmp_path):
     db = Store(tmp_path / "a.db")
     session = Session(db)

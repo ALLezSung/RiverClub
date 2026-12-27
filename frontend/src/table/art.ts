@@ -187,75 +187,6 @@ export function skyline() {
   return el;
 }
 
-const glyph: Record<string, string> = {
-  A: "01110/10001/10001/11111/10001/10001/10001",
-  K: "10001/10010/10100/11000/10100/10010/10001",
-  Q: "01110/10001/10001/10001/10101/10010/01101",
-  J: "00111/00010/00010/00010/00010/10010/01100",
-  T: "11111/00100/00100/00100/00100/00100/00100",
-  "9": "01110/10001/10001/01111/00001/00001/01110",
-  "8": "01110/10001/10001/01110/10001/10001/01110",
-  "7": "11111/00001/00010/00100/01000/01000/01000",
-  "6": "00110/01000/10000/11110/10001/10001/01110",
-  "5": "11111/10000/10000/11110/00001/00001/11110",
-  "4": "00010/00110/01010/10010/11111/00010/00010",
-  "3": "11110/00001/00001/01110/00001/00001/11110",
-  "2": "01110/10001/00001/00010/00100/01000/11111",
-  "1": "010/110/010/010/010/010/111",
-  "0": "01110/10001/10001/10001/10001/10001/01110",
-  s: "0001000/0011100/0111110/1111111/1111111/1101011/0001000/0011100",
-  h: "0110110/1111111/1111111/1111111/0111110/0011100/0001000",
-  d: "0001000/0011100/0111110/1111111/0111110/0011100/0001000",
-  c: "0011100/0011100/0001000/0111110/1111111/1111111/0001000/0011100",
-};
-export function card(code: string) {
-  const { el, rect, c } = surface(44, 60);
-  function box(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    k: number,
-    col: string,
-  ) {
-    rect(x + k, y, w - 2 * k, h, col);
-    rect(x, y + k, w, h - 2 * k, col);
-    rect(x + 1, y + 1, w - 2, h - 2, col);
-  }
-  box(0, 0, 44, 60, 3, "#1d1231");
-  box(1, 1, 42, 58, 2, "#cbc0c6");
-  box(1, 1, 42, 56, 2, "#fffae8");
-  function draw(ch: string, x: number, y: number, k: number, color: string) {
-    glyph[ch].split("/").forEach((row, i) =>
-      [...row].forEach((b, j) => {
-        if (b === "1") rect(x + j * k, y + i * k, k, k, color);
-      }),
-    );
-  }
-  if (!code) {
-    rect(3, 3, 38, 52, "#382076");
-    rect(4, 4, 36, 50, "#a091ef");
-    rect(5, 5, 34, 48, "#433184");
-    for (let x = 6; x < 38; x++)
-      for (let y = 6; y < 52; y++)
-        if ((x + y) % 7 === 0 || (x - y) % 7 === 0) rect(x, y, 1, 1, "#8161c6");
-    rect(12, 18, 20, 22, "#271b62");
-    draw("s", 15, 21, 2, "#ffcb72");
-  } else {
-    const col = "dh".includes(code[1]) ? "#ea3855" : "#221e35";
-    for (let i = 0; i < 2; i++) {
-      if (code[0] == "T") {
-        draw("1", 4, 4, 2, col);
-        draw("0", 11, 4, 2, col);
-      } else draw(code[0], 4, 4, 2, col);
-      draw(code[1], 5, 20, 1, col);
-      c.translate(44, 58);
-      c.rotate(Math.PI);
-    }
-    draw(code[1], 15, 21, 2, col);
-  }
-  return el;
-}
 export function felt() {
   const { el, c, rect } = surface(620, 268),
     r = random(19);
@@ -286,34 +217,39 @@ export function felt() {
     "#115951",
     "#15685b",
   ].forEach((col, i) => oval(i, col));
-  oval(20, "#40917a");
-  oval(21, "#196f5e");
+  oval(19, "#105a4c");
+  oval(23, "#478065");
+  oval(24, "#0f594d");
+  oval(26, "#30694d");
+  oval(27, "#105b50");
   const g = c.createRadialGradient(310, 128, 15, 310, 128, 275);
-  g.addColorStop(0, "#2fb59166");
+  g.addColorStop(0, "#25997085");
   g.addColorStop(1, "#02233155");
   c.globalCompositeOperation = "source-atop";
   c.fillStyle = g;
   c.fillRect(0, 0, 620, 268);
+  // Inlaid rail studs and a warm rim along the playing surface.
+  for (let j = 0; j < 2; j++) {
+    for (let x = 142; x < 494; x += 46) {
+      const y = j ? 251 : 8;
+      rect(x - 3, y, 7, 2, "#221528");
+      rect(x - 2, y, 5, 1, "#ffc488");
+      rect(x, y - 1, 1, 3, "#fff1b3");
+    }
+    for (let i = -5; i <= 5; i++) {
+      const t = i * 0.24,
+        x = 310 + (j ? 1 : -1) * (182 + 120 * Math.cos(t)),
+        y = 130 + 120 * Math.sin(t);
+      rect(x - 2, y - 2, 5, 5, "#301733");
+      rect(x - 1, y - 1, 3, 3, "#eea968");
+      rect(x - 1, y - 1, 2, 1, "#fff2ae");
+    }
+  }
+  for (let x = 0; x < 620; x += 2) {
+    for (let y = 32; y < 229; y += 3)
+      if (x > 126 && x < 496) rect(x + (y % 2), y, 1, 1, "#8dffbd08");
+  }
   for (let k = 0; k < 24000; k++)
     rect(r() * 620, r() * 260, 1, 1, k % 2 ? "#fff2a60b" : "#1005290f");
-  return el;
-}
-export function chip(color: string) {
-  const { el, rect } = surface(16, 18);
-  for (let j = 0; j < 2; j++)
-    for (let y = -7; y <= 7; y++) {
-      const w = Math.round(Math.sqrt(55 - y * y));
-      rect(8 - w, 7 + y + (j ? 0 : 3), w * 2, 1, j ? color : "#17102c");
-    }
-  for (let i = 0; i < 8; i++)
-    rect(
-      7 + 6 * Math.sin((i * Math.PI) / 4),
-      6 + 6 * Math.cos((i * Math.PI) / 4),
-      2,
-      2,
-      "#fff5df",
-    );
-  rect(5, 4, 6, 7, "#21143488");
-  rect(6, 5, 4, 5, color);
   return el;
 }

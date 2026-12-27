@@ -1,0 +1,269 @@
+import { Fragment } from "react";
+import { Info } from "lucide-react";
+import { fmt, Game, streets } from "../types";
+import { avatar, ImageCard, Scene } from "./Scene";
+import { Chips } from "./Chips";
+import "./surface.css";
+
+const icons = Array.from({ length: 8 }, (_, i) => avatar(i));
+const spots: Record<number, number[][]> = {
+  2: [[50, 4.5]],
+  3: [
+    [29, 5],
+    [71, 5],
+  ],
+  4: [
+    [7, 31],
+    [50, 4.5],
+    [93, 31],
+  ],
+  5: [
+    [7, 45],
+    [34, 5],
+    [66, 5],
+    [93, 45],
+  ],
+  6: [
+    [7, 45],
+    [23, 6],
+    [50, 4.5],
+    [77, 6],
+    [93, 45],
+  ],
+  7: [
+    [7, 68],
+    [7, 27],
+    [36, 5],
+    [64, 5],
+    [93, 27],
+    [93, 68],
+  ],
+  8: [
+    [7, 68],
+    [7, 30],
+    [24, 5],
+    [50, 4.5],
+    [76, 5],
+    [93, 30],
+    [93, 68],
+  ],
+};
+export function seatPoint(n: number, i: number) {
+  return i ? spots[n][i - 1] : [31, 93];
+}
+export function betPoint(n: number, i: number) {
+  const [x, y] = seatPoint(n, i);
+  if (!i) return [30, 77];
+  if (y < 12) return [x, y + 13.5];
+  return [x < 50 ? 22.5 : 77.5, y < 40 ? 32 : 66];
+}
+function at([x, y]: number[]) {
+  return { left: x + "%", top: y + "%" };
+}
+
+export function Surface({
+  g,
+  fast = false,
+  inspect,
+  best = [],
+  pool,
+  settling = false,
+  omni,
+  children,
+}: {
+  g: Game;
+  fast?: boolean;
+  inspect?: (i: number) => void;
+  best?: string[];
+  pool?: number;
+  settling?: boolean;
+  omni?: boolean;
+  children?: React.ReactNode;
+}) {
+  const me = g.seats[0];
+  const count = g.seats.length;
+  const pools = g.pots.length ? g.pots : [{ amount: g.pot, winners: [] }];
+  const winners = g.seats.filter((v) => v.won);
+  return (
+    <div className="table" data-hand={g.hand}>
+      <Scene />
+      <div
+        className={"pools" + (pools.length > 3 ? " compact" : "")}
+        role="list"
+      >
+        {pools.map((pot, j) => (
+          <div
+            key={j}
+            className={"pot" + (pool === j ? " awarding" : "")}
+            role="listitem"
+            data-pool={j}
+          >
+            <Chips amount={pot.amount} />
+            <div>
+              <small>{j ? "边池 " + j : "主池"}</small>
+              <b>{fmt(pot.amount)}</b>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="slots" role="group" aria-label="公共牌">
+        {Array.from({ length: 5 }, (_, i) => (
+          <i key={i} className={g.board[i] ? "filled" : ""}>
+            {g.board[i] && (
+              <ImageCard code={g.board[i]} best={best.includes(g.board[i])} />
+            )}
+          </i>
+        ))}
+      </div>
+      <div className="tablelegend">
+        <span>♠</span> RIVER CLUB
+      </div>
+      <div className="street">
+        {g.runout
+          ? (g.equity?.exact ? "精确权益" : "估算权益") +
+            " · " +
+            streets[g.street]
+          : settling
+            ? pool === undefined
+              ? "公开底牌"
+              : "分配底池"
+            : g.done
+              ? (g.show ? "摊牌结束" : "本手结束") +
+                (g.pots.length > 1 ? " · " + g.pots.length + " 个底池" : "")
+              : streets[g.street] + " · " + g.nbet + "/5 BET"}
+      </div>
+      {g.seats.map((v, i) => {
+        const turn = g.actor === i,
+          out = !!v.rank,
+          equity = g.equity?.shares[i];
+        return (
+          <Fragment key={i}>
+            {!!v.bet && !g.done && (
+              <div
+                className="wager"
+                data-bet={i}
+                style={at(betPoint(count, i))}
+              >
+                <Chips kind="bet" amount={v.bet} />
+                <b>{fmt(v.bet)}</b>
+              </div>
+            )}
+            <div
+              className={[
+                "seat",
+                turn && "active",
+                out ? "out" : v.folded && "fold",
+                i === 0 && "self",
+                v.won > 0 && "win",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              style={at(seatPoint(count, i))}
+              data-seat={i}
+            >
+              {i > 0 && v.playing && (!v.folded || !!omni) && (
+                <div className={"backs " + (v.hole.length ? "shown" : "")}>
+                  {[0, 1].map((k) => (
+                    <ImageCard
+                      key={k}
+                      code={v.hole[k]}
+                      best={!!v.won && best.includes(v.hole[k])}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="identity">
+                <img className="avatar" src={icons[i]} alt="" />
+                <div>
+                  <strong>
+                    {v.name}
+                    {i === 0 ? (
+                      <small>YOU</small>
+                    ) : inspect ? (
+                      <button
+                        type="button"
+                        className="info"
+                        disabled={settling}
+                        aria-label={"查看 " + v.name + " 的详情"}
+                        onClick={() => inspect?.(i)}
+                      >
+                        <Info />
+                      </button>
+                    ) : null}
+                  </strong>
+                  <b>
+                    {out
+                      ? v.rank < 0
+                        ? "未参与"
+                        : "淘汰 · #" + v.rank
+                      : fmt(v.chips)}
+                  </b>
+                </div>
+              </div>
+
+              <div
+                className={
+                  "act" +
+                  (v.won >= 10000000 && v.label.length > 2 ? " condensed" : "")
+                }
+              >
+                {equity !== undefined ? (
+                  <span
+                    className="equity"
+                    style={{ backgroundSize: equity * 100 + "% 100%" }}
+                  >
+                    {g.equity?.main ? "主池权益" : "权益"}{" "}
+                    {(equity * 100).toFixed(1)}%
+                  </span>
+                ) : v.won ? (
+                  "+" + fmt(v.won) + " " + v.label
+                ) : v.label && !v.folded && g.show ? (
+                  v.label
+                ) : out ? (
+                  "OUT"
+                ) : turn ? (
+                  i ? (
+                    "思考中…"
+                  ) : (
+                    "轮到你了"
+                  )
+                ) : (
+                  v.action || "等待"
+                )}
+              </div>
+              {i === g.dealer && <i className="pos">D</i>}
+              {(i === g.sb || i === g.bb) && (
+                <i className="pos blind">{i === g.sb ? "SB" : "BB"}</i>
+              )}
+              {!out && v.chips > 0 && <Chips kind="stack" amount={v.chips} />}
+            </div>
+          </Fragment>
+        );
+      })}
+      <div className={"hole " + (me.folded ? "fold" : "")}>
+        {me.hole.map((c) => (
+          <ImageCard key={c} code={c} best={!!me.won && best.includes(c)} />
+        ))}
+      </div>
+      <div className="status">
+        {settling && pool === undefined
+          ? "摊牌中…"
+          : g.done
+            ? winners.length > 1
+              ? winners.length + " 人分得筹码"
+              : winners.map((v) => v.name + " +" + fmt(v.won)).join(" · ") ||
+                "无人跟注 · 退回大盲"
+            : fast
+              ? "快速结算中…"
+              : g.actor === null
+                ? "摊牌"
+                : g.actor === 0
+                  ? inspect
+                    ? "请选择行动"
+                    : "你的行动点"
+                  : g.seats[g.actor].name + " 行动中"}
+      </div>
+      {children}
+    </div>
+  );
+}

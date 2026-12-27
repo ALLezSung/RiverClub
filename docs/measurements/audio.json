@@ -1,0 +1,49 @@
+{
+  "neon": {
+    "bpm": 90,
+    "bars": 16,
+    "seconds": 42.66667,
+    "peak": 16818,
+    "rms_db": -17.0,
+    "seam_delta": 313,
+    "nframes": 1024000,
+    "wrap_difference": 313,
+    "adjacent_difference_p99": 1096,
+    "adjacent_difference_max": 7404,
+    "sha256": "ad4fa7dfd2367b0d7bc4acaf84163f47329b8f8ec33025061a08c9c935ce0e81"
+  },
+  "velvet": {
+    "bpm": 84,
+    "bars": 24,
+    "seconds": 68.57142,
+    "peak": 22000,
+    "rms_db": -17.0,
+    "seam_delta": 83,
+    "nframes": 1645714,
+    "wrap_difference": 83,
+    "adjacent_difference_p99": 969,
+    "adjacent_difference_max": 3218,
+    "sha256": "70ef2696aef6f77cd8cec569901d42d7fda2a7f987fb5751a1f86d96b93e1cab"
+  },
+  "podium": {
+    "bpm": 100,
+    "bars": 12,
+    "seconds": 28.8,
+    "peak": 29500,
+    "rms_db": -17.53,
+    "seam_delta": 2377,
+    "nframes": 691200,
+    "wrap_difference": 2377,
+    "adjacent_difference_p99": 3900,
+    "adjacent_difference_max": 10413,
+    "sha256": "b21de1b85b9d47aa43fd9e75993f6078458015259a2a9d8cba4db9ba61db3edd"
+  },
+  "foley": {
+    "nframes": 116640,
+    "wrap_difference": 0,
+    "adjacent_difference_p99": 2737,
+    "adjacent_difference_max": 13561,
+    "peak": 29500,
+    "sha256": "4b7f711252945653ca55ff7b9abea0e91d45841470c42d1990a9ef86ea6cc117"
+  }
+}

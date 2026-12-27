@@ -1,61 +1,21 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   Trophy,
+  Star,
   ChevronsRight,
   Eye,
   House,
   ChevronRight,
   X,
-  Coins,
   Timer,
 } from "lucide-react";
-import { Game, State, fmt, streets, modes } from "../types";
-import type { PlayFn } from "../main";
-import { avatar, ImageCard, Scene } from "./Scene";
-
-const icons = Array.from({ length: 8 }, (_, i) => avatar(i));
-const spots: Record<number, number[][]> = {
-  2: [[50, 4]],
-  3: [
-    [29, 5],
-    [71, 5],
-  ],
-  4: [
-    [12, 29],
-    [50, 4],
-    [88, 29],
-  ],
-  5: [
-    [9, 44],
-    [34, 4],
-    [66, 4],
-    [91, 44],
-  ],
-  6: [
-    [9, 45],
-    [23, 7],
-    [50, 3],
-    [77, 7],
-    [91, 45],
-  ],
-  7: [
-    [10, 67],
-    [12, 25],
-    [36, 3],
-    [64, 3],
-    [88, 25],
-    [90, 67],
-  ],
-  8: [
-    [9, 68],
-    [10, 29],
-    [24, 5],
-    [50, 2],
-    [76, 5],
-    [90, 29],
-    [91, 68],
-  ],
-};
+import { ModalLayer } from "../ui/Dialog";
+import { SeatInfo } from "./SeatInfo";
+import { Game, State, fmt, streets } from "../types";
+import type { PlayFn } from "../types";
+import { Surface } from "./Surface";
+import { useTheatre } from "../media/useTheatre";
+import { mixer } from "../media/mixer";
 export function Table({
   s,
   play,
@@ -67,121 +27,69 @@ export function Table({
   busy: boolean;
   returnMenu: () => void;
 }) {
-  const g = s.game!,
-    me = g.seats[0],
+  const {
+    rail,
+    skip,
+    skipRunout,
+    playing,
+    best,
+    pool,
+    view: g,
+    settling,
+  } = useTheatre(s);
+  const me = g.seats[0],
     actor = g.actor,
     hero = actor === 0;
   const [seen, hide] = useState(false);
+  const [info, inspect] = useState(0);
   const [details, show] = useState(false);
   const isOut = !!me.rank && !s.spectate && !g.over;
+  const ranking = (g.over || isOut) && !seen && !playing;
+  // A pending inspector belongs to a public decision point. Do not carry
+  // it through payout or into a newly dealt hand.
+  useEffect(() => {
+    if (settling || ranking) inspect(0);
+  }, [settling, ranking]);
+  const duel =
+    g.seats.length > 2 && g.seats.filter((v) => !v.rank).length === 2;
+  useEffect(() => {
+    mixer.visit({
+      scene: ranking && g.over ? "podium" : "velvet",
+      duel: duel && !g.over,
+      suspense: g.runout,
+    });
+  }, [ranking, g.over, duel, g.runout]);
+  const star =
+    g.done && (!s.fast || g.over) ? (
+      <button
+        className={"star " + (s.starred ? "kept" : "")}
+        disabled={busy || s.starred}
+        onClick={() => play("star")}
+      >
+        <Star fill={s.starred ? "currentColor" : "none"} />
+        {s.starred ? "已收藏" : "收藏本手"}
+      </button>
+    ) : null;
   const winners = g.seats.filter((v) => v.won);
   const cap = g.interval ? g.interval - ((g.hand - 1) % g.interval) : 0;
   useEffect(() => {
     hide(false);
     show(false);
+    inspect(0);
   }, [g.hand]);
   return (
     <>
       <main className="arena">
-        <div className="table">
-          <Scene g={g} />
-          <div className="pot">
-            <Coins size={18} /> {fmt(g.pot)}
-          </div>
-          <div className="slots">
-            {Array.from({ length: 5 }, (_, i) => (
-              <i key={i} className={g.board[i] ? "filled" : ""} />
-            ))}
-          </div>
-          <div className="tablelegend">♠ RIVER CLUB ♠</div>
-          <div className="street">
-            {g.done ? "本手结束" : streets[g.street]} · {g.nbet}/5 BET
-          </div>
-          {g.seats.map((v, i) => {
-            const [x, y] = i ? spots[g.seats.length][i - 1] : [30, 93];
-            const turn = actor === i,
-              out = v.rank > 0;
-            const event = g.events[g.events.length - 1];
-            const paying =
-              !g.done &&
-              event?.[1] === i &&
-              !["Fold", "Check", "BB", "SB"].includes(event[2]);
-            return (
-              <React.Fragment key={i}>
-                {(paying || v.won > 0) && (
-                  <span
-                    className={"flight " + (v.won ? "payoff" : "")}
-                    key={g.hand + "_" + g.events.length}
-                    style={
-                      { "--x": x + "%", "--y": y + "%" } as React.CSSProperties
-                    }
-                  >
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                )}
-                <div
-                  className={
-                    "seat " +
-                    (turn ? "active " : "") +
-                    (out ? "out " : v.folded ? "fold " : "") +
-                    (i ? "" : "self ") +
-                    (v.won ? "win" : "")
-                  }
-                  style={{ left: x + "%", top: y + "%" }}
-                >
-                  {i > 0 && v.playing && !v.folded && (
-                    <div className={"backs " + (v.hole.length ? "shown" : "")}>
-                      <ImageCard code={v.hole[0]} />
-                      <ImageCard code={v.hole[1]} />
-                    </div>
-                  )}
-                  <div className="identity">
-                    <img className="avatar" src={icons[i]} alt="" />
-                    <div>
-                      <strong>
-                        {v.name}
-                        <small>{i === 0 ? "YOU" : modes[v.mode]}</small>
-                      </strong>
-                      <b>{out ? "淘汰 · #" + v.rank : fmt(v.chips)}</b>
-                    </div>
-                  </div>
-                  <div className="act">
-                    {v.won
-                      ? "+" + fmt(v.won) + " " + v.label
-                      : out
-                        ? "OUT"
-                        : turn
-                          ? hero
-                            ? "轮到你了"
-                            : "思考中…"
-                          : (v.action || "等待") +
-                            (v.bet && !v.folded ? " " + fmt(v.bet) : "")}
-                  </div>
-                  {i === g.dealer && <i className="pos">D</i>}
-                  {(i === g.bb || i === g.sb) && (
-                    <i className="pos blind">{i === g.sb ? "SB" : "BB"}</i>
-                  )}
-                </div>
-              </React.Fragment>
-            );
-          })}
-          <div key={g.hand} className={"hole " + (me.folded ? "fold" : "")}>
-            {me.hole.map((c) => (
-              <ImageCard key={c} code={c} />
-            ))}
-          </div>
-          <div className="status">
-            {g.done
-              ? winners.map((v) => v.name + " +" + fmt(v.won)).join(" · ")
-              : s.fast
-                ? "快速结算中…"
-                : hero
-                  ? "请选择行动"
-                  : g.seats[actor!].name + " 行动中"}
-          </div>
-        </div>
+        <Surface
+          g={g}
+          fast={s.fast}
+          inspect={inspect}
+          best={best}
+          pool={pool}
+          settling={settling}
+        >
+          <div ref={rail} className="rail" aria-hidden="true" />
+        </Surface>
         <div className="sideinfo">
           <span>LV.{g.level}</span>
           {cap ? "距升盲 " + cap + " 手" : "固定盲注"}
@@ -190,13 +98,47 @@ export function Table({
           行动记录
         </button>
       </main>
-      <div className="bar">
-        {g.over ? (
+      <div className="bar" inert={ranking}>
+        {!ranking && star}
+        {g.done && playing && (
+          <button onClick={skip}>
+            跳过演出
+            <ChevronsRight />
+          </button>
+        )}
+        {g.runout ? (
+          <>
+            <strong>
+              提前摊牌 · {streets[g.street]} ·{" "}
+              {g.equity?.exact ? "精确" : "估算"}底池份额
+            </strong>
+            <button
+              disabled={busy}
+              onClick={() => skipRunout(() => play("skip", { hand: g.hand }))}
+            >
+              跳过演出
+              <ChevronsRight />
+            </button>
+          </>
+        ) : settling ? (
+          <strong>
+            {pool === undefined
+              ? "摊牌中…"
+              : "正在分配第 " + (pool + 1) + " 个底池"}
+          </strong>
+        ) : g.over ? (
           <>
             <strong>
               <Trophy /> {g.seats.find((v) => !v.rank)?.name} 获胜
             </strong>
-            <button onClick={() => hide(false)}>最终排名</button>
+            <button
+              onClick={() => {
+                skip();
+                hide(false);
+              }}
+            >
+              最终排名
+            </button>
             <button onClick={returnMenu}>返回主菜单</button>
           </>
         ) : isOut ? (
@@ -212,12 +154,30 @@ export function Table({
         ) : g.done ? (
           <>
             <strong className="result">
-              {winners
-                .map(
-                  (v) =>
-                    v.name + " " + (v.label || "赢得底池") + " +" + fmt(v.won),
-                )
-                .join("　")}
+              {winners.length > 2 ? (
+                <span
+                  title={winners
+                    .map((v) => v.name + " +" + fmt(v.won))
+                    .join(" · ")}
+                >
+                  {winners.length} 人分得筹码 · {g.pots.length} 个底池
+                  {me.playing &&
+                    "　你的净收益 " +
+                      (me.won > me.paid ? "+" : "") +
+                      fmt(me.won - me.paid)}
+                </span>
+              ) : (
+                winners
+                  .map(
+                    (v) =>
+                      v.name +
+                      " " +
+                      (v.label || "赢得底池") +
+                      " +" +
+                      fmt(v.won),
+                  )
+                  .join("　") || "无人跟注，退回大盲"
+              )}
             </strong>
             <button
               onClick={() => play("next")}
@@ -238,12 +198,19 @@ export function Table({
           </div>
         )}
       </div>
+      {info > 0 && !settling && !ranking && (
+        <SeatInfo key={info} index={info} s={s} close={() => inspect(0)} />
+      )}
       {details && (
-        <div className="shade">
-          <article>
+        <ModalLayer close={() => show(false)}>
+          <article role="dialog" aria-modal="true" aria-label="行动记录">
             <h2>
               第 {g.hand} 手
-              <button className="icon" onClick={() => show(false)}>
+              <button
+                aria-label="关闭行动记录"
+                className="icon"
+                onClick={() => show(false)}
+              >
                 <X />
               </button>
             </h2>
@@ -257,23 +224,31 @@ export function Table({
                   </span>
                 </div>
               ))}
-              {g.pots.map((p, i) => (
-                <p key={i}>
-                  {i ? "边池 " + i : "主池"} · {fmt(p.amount)} →{" "}
-                  {p.winners.map((w) => g.seats[w].name).join(" / ")}
-                </p>
-              ))}
+              {g.done &&
+                g.pots.map(
+                  (p, i) =>
+                    p.winners.length > 0 && (
+                      <p key={i}>
+                        {i ? "边池 " + i : "主池"} · {fmt(p.amount)} →{" "}
+                        {p.winners.map((w) => g.seats[w].name).join(" / ")}
+                      </p>
+                    ),
+                )}
             </div>
           </article>
-        </div>
+        </ModalLayer>
       )}
-      {(g.over || isOut) && !seen && (
-        <div className="shade">
-          <article className="end">
+      {ranking && (
+        <ModalLayer close={() => hide(true)}>
+          <article className="end" role="dialog" aria-modal="true">
             <h2>
               <Trophy />
               {g.over ? "比赛结束" : "本局出局"}
-              <button className="icon" onClick={() => hide(true)}>
+              <button
+                aria-label="关闭排名"
+                className="icon"
+                onClick={() => hide(true)}
+              >
                 <X />
               </button>
             </h2>
@@ -291,7 +266,7 @@ export function Table({
                   <div className="ranking" key={v.name}>
                     <span>#{v.rank || 1}</span>
                     {v.name}
-                    <small>{modes[v.mode]}</small>
+                    <small>{v.name === "你" ? "YOU" : ""}</small>
                   </div>
                 ))}
             {isOut && (
@@ -306,12 +281,13 @@ export function Table({
                 </button>
               </div>
             )}
+            {star}
             <button className="wide" onClick={returnMenu}>
               <House />
               返回主菜单
             </button>
           </article>
-        </div>
+        </ModalLayer>
       )}
     </>
   );
@@ -421,8 +397,8 @@ function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
         </button>
       )}
       {ask && (
-        <div className="shade">
-          <article>
+        <ModalLayer close={() => confirm(false)} busy={busy}>
+          <article role="alertdialog" aria-modal="true" aria-label="确定全下？">
             <h2>确定全下？</h2>
             <p>将投入剩余的 {fmt(g.seats[0].chips)} 筹码。</p>
             <div className="buttons">
@@ -436,7 +412,7 @@ function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
               </button>
             </div>
           </article>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

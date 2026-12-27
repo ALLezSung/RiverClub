@@ -1,0 +1,808 @@
+{
+  "inputs": {
+    "backend/poker/agents/abstraction.py": "03648f97c4c3bcc6013fac0c977b680189a1b87cb97f258b6434e27eee58b8db",
+    "backend/poker/agents/local.py": "049c365c65a965893f60b45fc1830441e294912ff742801012a96bcd50e18881",
+    "backend/poker/agents/policy.json": "19a099a288795b993e71cde5e435a314cbf909a90ecb81993720bb14b1884a45",
+    "backend/poker/agents/price.py": "1792aeee7bcff3dfa2133f2521508fe7697e73d76d078a4f832f76061b0e1fd4",
+    "backend/poker/agents/randomness.py": "3748842981272b01271ec796b41af83457d8047806d7556e58dfc864548e6cd1",
+    "backend/poker/agents/v2/__init__.py": "c22740368d6e0cd69c513955aaccfc3e3b9bab1c58ab5ebaafb02b1a61a4c5b6",
+    "backend/poker/agents/v2/actions.py": "c97c7cc1a806660667551a097bcc3622766d2faf60fb7ee0554e9dc85c8893dc",
+    "backend/poker/agents/v2/bundle.py": "3b77df4e7f873344a0d4b7e44dd99c1e5db45cf8aca535319d2d83355ba078f0",
+    "backend/poker/agents/v2/chart.py": "53f02a13d3758a466f28c4e0338dda619c77826b697b07d4147e7656ee4afc09",
+    "backend/poker/agents/v2/continuation.py": "8a025400de57a9a4ebb98200c655e66f8a8004459f3cf001364bce6146c619c9",
+    "backend/poker/agents/v2/equity.py": "304cc3c35fe9a14c18a8849a5765cbf9f775fdcf3dc0fa745abd5e0cc09e1162",
+    "backend/poker/agents/v2/game.py": "901c411ec95d3bb6b2cc47285474794a7d3cfb9536370d234122c04fa33dddc3",
+    "backend/poker/agents/v2/policy.py": "6829768266eda5729f81ad9fd786d16339f8d226a2a3b65e10ca5832cbca96dc",
+    "backend/poker/agents/v2/policy_v2.json": "68ba4b8087e189ca788f2ab45adf7eb4f9fc0f250e42bc7706c3f89af537f2f3",
+    "backend/poker/agents/v2/profiles.py": "3d08e6e1bd7f2c9d43dd7ceb9792c3c4d6cf645f5d1ea8f05936fbcbbb8c01d2",
+    "backend/poker/agents/v2/ranges.py": "5f74dd4ba891af10e02533bb44b46bb4f3b6be37a1c2183d6c9f1634cbe63629",
+    "backend/poker/agents/v2/ranks.py": "4e46f7a9710a30caa4383b468b0d41356f2efdb8a45adfd550d995f02c75be27",
+    "backend/poker/agents/v2/spot.py": "5329384484ef8fc65b5871900db84005e6236778755cd9d46cd89e00847a24d0",
+    "backend/poker/agents/v2/texture.py": "eacdda07fac5dc3071ff17a01e2fd9c1ec95883c4f2d45a1a0fabe54b02a9b69",
+    "backend/poker/engine/__init__.py": "4bfa98af58867046e4dea38d8b9c8ff03087834226459c64488fc6f464f68df0",
+    "backend/poker/engine/betting.py": "9f758890259ce0d8019633721ba65cf08b642f9fe59807bfe712ff1d4edcbecd",
+    "backend/poker/engine/line.py": "2effae4c5cb304d6377b228cbed6598a1fd6a66dc7c43bdca78fa29f28f8bb0b",
+    "backend/poker/engine/positions.py": "02a8399911af3876413430642966a32e79efcc4670205bc705e230236cd7754a",
+    "backend/poker/engine/settings.py": "65ab587976627b3cb50018ef526b7b707734f3fcc83a2e442f6420c1c7de07d0",
+    "backend/poker/engine/settlement.py": "5e1ca2596ca92eee00c8f6cfa5866295f0c68809d3942b858a0db62c0768c4b7",
+    "training/arena.py": "ca6b2063e62209b6fe367c39ee85fd447702c86a4cb865dabb9e322ba6d7d806",
+    "training/fixed.py": "e55fe861e08f1f5022ec224fed7b70bcc74d95af2c483fa59100d686a1baaba9",
+    "training/fixtures.py": "d99c28a7dd5e074a43bbeac2d6d80f6ff5cedf08ee0a83b13825653bf2bbcf9f",
+    "training/opponents.py": "1adf63ea108abf76c5e7e4325f097621dbd7170099fb2fc74f0245562d4a755a"
+  },
+  "A": {
+    "AA": {
+      "v1": {
+        "actions": {
+          "call": 118,
+          "raise": 394
+        },
+        "targets": {
+          "500": 394
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0139,
+        "p95_ms": 0.0149
+      },
+      "v2": {
+        "actions": {
+          "raise": 481,
+          "call": 31
+        },
+        "targets": {
+          "550": 425,
+          "700": 45,
+          "533": 11
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 2048
+        },
+        "p50_ms": 0.051,
+        "p95_ms": 0.0762
+      }
+    },
+    "72o_early_multi_raise": {
+      "v1": {
+        "actions": {
+          "fold": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "remapped": 512
+        },
+        "p50_ms": 0.015,
+        "p95_ms": 0.0202
+      },
+      "v2": {
+        "actions": {
+          "fold": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 1.3268,
+        "p95_ms": 2.1387
+      }
+    },
+    "river_nuts": {
+      "v1": {
+        "actions": {
+          "raise": 512
+        },
+        "targets": {
+          "1120": 512
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.6573,
+        "p95_ms": 1.0726
+      },
+      "v2": {
+        "actions": {
+          "raise": 512
+        },
+        "targets": {
+          "1600": 106,
+          "1420": 350,
+          "1200": 56
+        },
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 1536
+        },
+        "p50_ms": 2.4916,
+        "p95_ms": 4.1231
+      }
+    },
+    "river_costly_air": {
+      "v1": {
+        "actions": {
+          "fold": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.8526,
+        "p95_ms": 1.3761
+      },
+      "v2": {
+        "actions": {
+          "fold": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 2.5641,
+        "p95_ms": 4.0495
+      }
+    },
+    "short_QQ": {
+      "v1": {
+        "actions": {
+          "raise": 512
+        },
+        "targets": {
+          "440": 512
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0121,
+        "p95_ms": 0.0135
+      },
+      "v2": {
+        "actions": {
+          "allin": 417,
+          "call": 95
+        },
+        "targets": {
+          "1200": 417
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 1024
+        },
+        "p50_ms": 0.0421,
+        "p95_ms": 0.0614
+      }
+    },
+    "side_short_call": {
+      "v1": {
+        "actions": {
+          "allin": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 1.3852,
+        "p95_ms": 2.2368
+      },
+      "v2": {
+        "actions": {
+          "allin": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "pair_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 1.9313,
+        "p95_ms": 3.1687
+      }
+    },
+    "river_bluff": {
+      "v1": {
+        "actions": {
+          "check": 509,
+          "raise": 3
+        },
+        "targets": {
+          "240": 3
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.8399,
+        "p95_ms": 1.3549
+      },
+      "v2": {
+        "actions": {
+          "check": 467,
+          "raise": 45
+        },
+        "targets": {
+          "324": 45
+        },
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 1024
+        },
+        "p50_ms": 2.2128,
+        "p95_ms": 3.2713
+      }
+    },
+    "river_bluff_catch": {
+      "v1": {
+        "actions": {
+          "raise": 366,
+          "call": 146
+        },
+        "targets": {
+          "900": 366
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.8466,
+        "p95_ms": 1.3878
+      },
+      "v2": {
+        "actions": {
+          "call": 393,
+          "raise": 119
+        },
+        "targets": {
+          "1094": 114,
+          "967": 5
+        },
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 1630
+        },
+        "p50_ms": 2.3936,
+        "p95_ms": 3.8321
+      }
+    },
+    "fivebet": {
+      "v1": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0127,
+        "p95_ms": 0.0138
+      },
+      "v2": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "blocked": 512,
+          "candidates": 512
+        },
+        "p50_ms": 0.8727,
+        "p95_ms": 1.4032
+      }
+    },
+    "board_tie": {
+      "v1": {
+        "actions": {
+          "fold": 452,
+          "call": 60
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.4709,
+        "p95_ms": 0.7677
+      },
+      "v2": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 2.8894,
+        "p95_ms": 4.6835
+      }
+    },
+    "not_reopened": {
+      "v1": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.02,
+        "p95_ms": 0.0223
+      },
+      "v2": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "blocked": 512,
+          "candidates": 512
+        },
+        "p50_ms": 0.057,
+        "p95_ms": 0.0778
+      }
+    },
+    "cumulative": {
+      "v1": {
+        "actions": {
+          "raise": 512
+        },
+        "targets": {
+          "1300": 512
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0131,
+        "p95_ms": 0.0135
+      },
+      "v2": {
+        "actions": {
+          "allin": 481,
+          "call": 31
+        },
+        "targets": {
+          "1700": 481
+        },
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 1024
+        },
+        "p50_ms": 1.461,
+        "p95_ms": 2.3665
+      }
+    },
+    "forced_hu": {
+      "v1": {
+        "actions": {
+          "fold": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0121,
+        "p95_ms": 0.0175
+      },
+      "v2": {
+        "actions": {
+          "allin": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 0.0344,
+        "p95_ms": 0.0534
+      }
+    },
+    "behind_QQ": {
+      "v1": {
+        "actions": {
+          "allin": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0142,
+        "p95_ms": 0.0148
+      },
+      "v2": {
+        "actions": {
+          "allin": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "blocked": 512,
+          "candidates": 513
+        },
+        "p50_ms": 3.6243,
+        "p95_ms": 5.7412
+      }
+    },
+    "short_blinds": {
+      "v1": {
+        "actions": {
+          "raise": 512
+        },
+        "targets": {
+          "441": 512
+        },
+        "n": 512,
+        "counts": {
+          "decisions": 512,
+          "exact": 512
+        },
+        "p50_ms": 0.0179,
+        "p95_ms": 0.0206
+      },
+      "v2": {
+        "actions": {
+          "call": 512
+        },
+        "targets": {},
+        "n": 512,
+        "counts": {
+          "draws": 57344,
+          "decisions": 512,
+          "exact": 512,
+          "terminal_model": 512,
+          "candidates": 512
+        },
+        "p50_ms": 1.596,
+        "p95_ms": 2.1469
+      }
+    }
+  },
+  "styles": {
+    "balanced": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5423,
+        "draws": 65052,
+        "clipped": 446,
+        "merged": 385,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 15
+      },
+      "VPIP": 42.6,
+      "PFR": 17.7015,
+      "raise": 14.0745,
+      "post": 10.8139,
+      "call": 34.178,
+      "allin": 13.4455
+    },
+    "nit": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5211,
+        "clipped": 399,
+        "draws": 65052,
+        "merged": 343,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 10
+      },
+      "VPIP": 29.1352,
+      "PFR": 12.7643,
+      "raise": 10.8276,
+      "post": 9.0864,
+      "call": 22.9737,
+      "allin": 8.8336
+    },
+    "tag": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5643,
+        "draws": 65052,
+        "clipped": 550,
+        "merged": 417,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 39
+      },
+      "VPIP": 37.0014,
+      "PFR": 18.9382,
+      "raise": 16.3807,
+      "post": 14.0815,
+      "call": 26.3589,
+      "allin": 12.0355
+    },
+    "lag": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5852,
+        "draws": 65052,
+        "clipped": 623,
+        "merged": 476,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 54
+      },
+      "VPIP": 52.771,
+      "PFR": 26.6106,
+      "raise": 21.7787,
+      "post": 17.4348,
+      "call": 36.2078,
+      "allin": 16.7264
+    },
+    "tight_passive": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5251,
+        "clipped": 409,
+        "draws": 65052,
+        "merged": 324,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 11
+      },
+      "VPIP": 33.9091,
+      "PFR": 11.2259,
+      "raise": 9.4511,
+      "post": 7.8555,
+      "call": 29.8704,
+      "allin": 10.4538
+    },
+    "loose_passive": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5385,
+        "clipped": 420,
+        "draws": 65052,
+        "merged": 379,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 15
+      },
+      "VPIP": 56.2566,
+      "PFR": 16.3355,
+      "raise": 12.0848,
+      "post": 8.2633,
+      "call": 49.5315,
+      "allin": 16.4048
+    },
+    "station": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5314,
+        "clipped": 411,
+        "draws": 65052,
+        "merged": 362,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 15
+      },
+      "VPIP": 63.7867,
+      "PFR": 12.3515,
+      "raise": 9.5153,
+      "post": 6.9655,
+      "call": 61.6207,
+      "allin": 17.488
+    },
+    "maniac": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5809,
+        "draws": 65052,
+        "clipped": 703,
+        "merged": 541,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 54
+      },
+      "VPIP": 63.6728,
+      "PFR": 38.4305,
+      "raise": 31.051,
+      "post": 24.4168,
+      "call": 35.2027,
+      "allin": 20.0706
+    }
+  },
+  "levels": {
+    "easy": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1665,
+        "terminal_model": 1055,
+        "candidates": 5389,
+        "draws": 25020,
+        "clipped": 438,
+        "merged": 396,
+        "remapped": 256,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 15
+      },
+      "VPIP": 55.7031,
+      "PFR": 18.3357,
+      "raise": 13.0042,
+      "post": 8.2111,
+      "call": 47.7762,
+      "allin": 15.9961
+    },
+    "normal": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1676,
+        "terminal_model": 1055,
+        "candidates": 5423,
+        "draws": 65052,
+        "clipped": 446,
+        "merged": 385,
+        "remapped": 245,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 15
+      },
+      "VPIP": 42.6,
+      "PFR": 17.7015,
+      "raise": 14.0745,
+      "post": 10.8139,
+      "call": 34.178,
+      "allin": 13.4455
+    },
+    "hard": {
+      "points": 1937,
+      "pre": 917,
+      "price": 1388,
+      "counts": {
+        "decisions": 1937,
+        "exact": 1678,
+        "terminal_model": 1055,
+        "candidates": 5636,
+        "draws": 140112,
+        "clipped": 527,
+        "merged": 396,
+        "remapped": 243,
+        "pair_model": 866,
+        "unmapped": 16,
+        "blocked": 43
+      },
+      "VPIP": 36.7964,
+      "PFR": 17.3741,
+      "raise": 14.2747,
+      "post": 11.4883,
+      "call": 25.165,
+      "allin": 10.6356
+    }
+  },
+  "source_hands": 128
+}

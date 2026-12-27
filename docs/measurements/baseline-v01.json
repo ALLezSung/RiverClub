@@ -1,0 +1,16 @@
+{
+  "version": "v0.1",
+  "source": "training/results.json",
+  "policy_sha256": "19a099a288795b993e71cde5e435a314cbf909a90ecb81993720bb14b1884a45",
+  "each_tournaments": 216,
+  "baseline_runs": 2,
+  "matched_excluding": [
+    "p95_ms"
+  ],
+  "p95_ms_each_run": {
+    "2": 0.82,
+    "6": 1.49,
+    "8": 1.54
+  },
+  "screenshot": "table-v01.png"
+}
