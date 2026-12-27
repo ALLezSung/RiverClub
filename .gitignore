@@ -3,8 +3,9 @@
 /.backup/
 /.review/
 /release/
-# 本机导出的代表性截图。Git 内的离线验收报告已嵌入画廊。
+# 仅保留正式发布说明引用的代表性截图。
 /docs/screenshots/*.png
+!/docs/screenshots/river-1920.png
 # 防止手动复制或解压发行包时误收录成品
 /River-Club-v*-Windows-x64.zip
 /River-Club-v*-macOS-arm64.zip

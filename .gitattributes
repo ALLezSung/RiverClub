@@ -12,6 +12,8 @@
 *.ps1 text eol=crlf
 *.command text eol=lf
 *.yml text eol=lf
+VERSION text eol=lf
+requirements-runtime.lock text eol=lf
 docs/玩家说明.txt text eol=lf
 *.wav binary
 *.png binary
@@ -21,4 +23,11 @@ licenses/** -text
 licenses/third-party/npm/** -whitespace
 licenses/third-party/python/** -whitespace
 # Offline reading copy embeds the QA images.
-docs/River-Club-v*.html -diff
+docs/River-Club-v*.html -diff export-ignore
+
+# Production WAVs live under frontend/public/audio and remain exportable.
+assets/masters export-ignore
+assets/masters/** export-ignore
+docs/measurements/table-v01.png export-ignore
+docs/screenshots/river-1920.png export-ignore
+licenses/react-dom.txt export-ignore

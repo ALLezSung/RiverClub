@@ -65,6 +65,7 @@ def run(env, *args, cwd=ROOT):
 
 
 def quality(env):
+    run(env, *PYTHON, "-m", "scripts.release_version")
     binary = CLIENT / "node_modules/.bin"
     suffix = ".cmd" if os.name == "nt" else ""
     files = ("backend", "scripts", "tests", "training")
@@ -140,6 +141,7 @@ def main():
         run(env, *PYTHON, "-m", "tests.audit", "--output", SCRATCH / "audit.json")
     [entry] = (CLIENT / "dist/assets").glob("index-*.js")
     result = dict(
+        version=(ROOT / "VERSION").read_text(encoding="ascii").strip(),
         pytest=counts,
         suites_passed=completed,
         production_frontend=entry.name,

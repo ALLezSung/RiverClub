@@ -34,6 +34,8 @@ import { Atmosphere } from "./media/Atmosphere";
 import { useVisualBudget } from "./media/useVisualBudget";
 import "./media/theatre.css";
 
+declare const __RIVER_VERSION__: string;
+
 function App() {
   const [panel, open] = useState<
     | ""
@@ -206,7 +208,7 @@ function App() {
                   </button>
                 </nav>
               </main>
-              <footer>V 0.2.0</footer>
+              <footer>V {__RIVER_VERSION__}</footer>
             </>
           ) : (
             <>

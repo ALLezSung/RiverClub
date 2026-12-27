@@ -2,6 +2,8 @@
 
 import os
 
+from scripts.release_files import version
+
 from .edge import browser_game
 from .workspace import QA
 
@@ -26,6 +28,8 @@ def exercise(page, session, url):
         page.wait_for_selector("nav button:enabled")
 
     page.wait_for_selector("nav button:enabled")
+    assert page.locator("footer").inner_text() == f"V {version()}"
+    assert page.request.get(url + "/api/health").json()["version"] == version()
     snap("lobby")
     for n in (8, 2, 6):
         click("游戏设置")

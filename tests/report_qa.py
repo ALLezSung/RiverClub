@@ -5,7 +5,7 @@ import json
 from playwright.sync_api import sync_playwright
 
 from scripts.release_files import version
-from scripts.release_report import SCENES
+from scripts.release_report import CHECKS, REPORT, SCENES
 
 from .workspace import QA, ROOT
 
@@ -13,7 +13,7 @@ DOCS = ROOT / "docs"
 
 
 def verify(page):
-    page.goto((DOCS / "River-Club-v0.2.html").as_uri())
+    page.goto(REPORT.as_uri())
     page.wait_for_function(
         "Array.from(document.images).every(img=>img.complete && img.naturalWidth)"
     )
@@ -41,7 +41,9 @@ def verify(page):
         )
 
     perf = measurement("edge-runs")
-    checks = measurement("checks")
+    checks = json.loads(CHECKS.read_text(encoding="utf8"))
+    assert checks["version"] == version()
+    assert page.locator("#release-1").is_visible()
     last = measurement("endurance")["observations"][-1]
     assert page.locator(".metrics strong").all_text_contents() == [
         str(checks["pytest"]["v2"]),

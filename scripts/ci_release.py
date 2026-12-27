@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from scripts.package_release import MANIFEST, PREFIX, VERSION, digest, publish
 from scripts.release_files import ROOT, TARGETS, source
+from scripts.release_version import check
 from scripts.verify_portable import inspect_archive
 
 PYTHON = "3.14.10"
@@ -84,6 +85,8 @@ def build(target, workspace, output):
         "install",
         "--python",
         dev,
+        "--link-mode",
+        "copy",
         "-r",
         "requirements-dev.txt",
         "-c",
@@ -113,7 +116,21 @@ def build(target, workspace, output):
         run(dev, "-B", "scripts/check_project.py")
     else:
         run(npm, "--prefix", "frontend", "run", "build")
-        run(dev, "-B", "-m", "playwright", "install", "chromium")
+        run(
+            dev,
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "tests/test_release_files.py",
+            "tests/test_release_macos.py",
+            "tests/test_release_pipeline.py",
+            "tests/test_release_archive.py",
+            "tests/test_release_version.py",
+        )
+        run(dev, "-B", "-m", "playwright", "install", "--only-shell", "chromium")
     run(
         dev,
         "-B",
@@ -181,6 +198,7 @@ def main():
     parser.add_argument("--artifacts", default=ROOT / ".review/artifacts", type=Path)
     parser.add_argument("--output", default=ROOT / "release", type=Path)
     args = parser.parse_args()
+    check()
     validate_ref(
         os.getenv("GITHUB_REF_TYPE"),
         os.getenv("GITHUB_REF_NAME"),

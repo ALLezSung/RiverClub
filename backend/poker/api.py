@@ -22,6 +22,7 @@ from .session import AccountingError, Session
 from .storage import SettingsConflict, settings_version
 
 ROOT = Path(__file__).resolve().parents[2]
+APP_VERSION = (ROOT / "VERSION").read_text(encoding="ascii").strip()
 # Local browser sockets only. On Windows use the same event loop as the
 # reload server to avoid Proactor shutdown races on abrupt tab disconnect.
 SERVER_LOOP = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
@@ -115,7 +116,7 @@ def create_app(session: Session):
             instance=session.instance,
         )
 
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(version=APP_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(library(session))
 
     @app.middleware("http")
@@ -166,7 +167,7 @@ def create_app(session: Session):
     async def health():
         return {
             "name": "river-club",
-            "version": "0.2.0",
+            "version": app.version,
             "policy": session.policy.version,
         }
 

@@ -54,16 +54,28 @@ def required(root, key):
     return path
 
 
-def version(root=ROOT):
-    def read(key):
-        return json.loads(required(root, key).read_text(encoding="utf8"))["version"]
+def read_version(root=ROOT):
+    value = required(root, "VERSION").read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
+        raise ValueError("Expected a numeric major.minor.patch version in VERSION")
+    return value
 
-    name = read("frontend/package.json")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", name) or name != read(
-        "frontend/package-lock.json"
-    ):
-        raise ValueError("Inconsistent River Club version")
-    return name
+
+def version(root=ROOT):
+    value = read_version(root)
+
+    def manifest(name):
+        path = required(root, "frontend/" + name)
+        return json.loads(path.read_text(encoding="utf8"))
+
+    package = manifest("package.json")
+    lock = manifest("package-lock.json")
+    app = lock.get("packages", {}).get("", {})
+    if any(p.get("version") != value for p in (package, lock, app)):
+        raise ValueError(
+            "Inconsistent River Club version. Run python -m scripts.release_version --sync"
+        )
+    return value
 
 
 def select(root, groups):
@@ -111,6 +123,13 @@ def frontend(root):
         or any(f'"/{name}"' not in index for name in [first["file"], *first["css"]])
     ):
         raise ValueError("Rebuild the frontend: entry point and manifest disagree")
+    bundle = first["file"]
+    if not ASSET.fullmatch(bundle) or not bundle.endswith(".js"):
+        raise ValueError("Unexpected Vite entry")
+    entry_script = required(root, DIST + bundle).read_bytes()
+    current = version(root).encode("ascii")
+    if not any(q + current + q in entry_script for q in (b'"', b"'", b"`")):
+        raise ValueError("Rebuild the frontend: application version is stale")
     files = {DIST + "index.html": entry}
     for name in sorted(assets):
         if not ASSET.fullmatch(name):

@@ -36,7 +36,7 @@ jobs:
           - target: Windows-x64
             runner: windows-2025
           - target: macOS-arm64
-            runner: macos-15
+            runner: macos-26
           - target: macOS-x64
             runner: macos-15-intel
     steps:
@@ -77,6 +77,8 @@ jobs:
           pattern: native-*
           path: .review/artifacts
           digest-mismatch: error
+      - name: Verify Git ZIP and tar.gz exports at the checked-out commit
+        run: python3 -B -m scripts.check_archive
       - run: python3 -B -m scripts.ci_release collect
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -112,14 +114,30 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$GITHUB_SHA" ]]
           base="River-Club-$TAG"
-          files=("$base"-{Windows-x64,macOS-arm64,macOS-x64,source}.zip "$base-SHA256.txt")
+          title="River Club $TAG · 霓虹德州"
+          notes="$RUNNER_TEMP/RELEASE.md"
+          gh api "repos/$GH_REPO/contents/docs/RELEASE.md?ref=$GITHUB_SHA" \
+            -H 'Accept: application/vnd.github.raw+json' > "$notes"
+          grep -Fq "$base-Windows-x64.zip" "$notes"
+          archives=("$base"-{Windows-x64,macOS-arm64,macOS-x64,source}.zip)
+          files=("${archives[@]}" "$base-SHA256.txt")
+          export LC_ALL=C
+          sha256sum "${archives[@]}" | sort > "$RUNNER_TEMP/expected.txt"
+          sort "$base-SHA256.txt" | diff -u "$RUNNER_TEMP/expected.txt" -
           sha256sum --strict --check "$base-SHA256.txt"
           if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
             [[ "$draft" == "true" ]] || { echo "Published releases cannot be replaced"; exit 1; }
+            gh release edit "$TAG" --title "$title" --notes-file "$notes" --prerelease=false
             gh release upload "$TAG" "${files[@]}" --clobber
           else
-            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "River Club $TAG" --generate-notes
+            gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "$title" --notes-file "$notes"
           fi
+          id=$(gh release view "$TAG" --json databaseId --jq .databaseId)
+          sha256sum "${files[@]}" | sort > "$RUNNER_TEMP/uploaded.txt"
+          gh api "repos/$GH_REPO/releases/$id/assets" | \
+            jq -r '.[] | "\(.digest | sub("^sha256:"; ""))  \(.name)"' | sort | \
+            diff -u "$RUNNER_TEMP/uploaded.txt" -
+          echo "Verified draft and all five uploaded SHA-256 digests."
           if [[ "$DELIVERY" == publish && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            gh release edit "$TAG" --draft=false
+            gh release edit "$TAG" --draft=false --prerelease=false --latest
           fi

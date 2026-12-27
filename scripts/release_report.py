@@ -20,6 +20,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs"
 RUN = DOC / "measurements/experience"
+REPORT = DOC / f"River-Club-v{version()}.html"
+CHECKS = DOC / "measurements" / f"checks-v{version()}.json"
 SCENES = [
     (
         "river-1280",
@@ -187,7 +189,9 @@ def build(qa, output):
     runs = json.loads((RUN / "edge-runs.json").read_text(encoding="utf-8"))
     perf = runs["runs"][runs["representative"]]
     stability = json.loads((RUN / "endurance.json").read_text(encoding="utf-8"))
-    test = json.loads((RUN / "checks.json").read_text(encoding="utf-8"))
+    test = json.loads(CHECKS.read_text(encoding="utf-8"))
+    if test["version"] != version():
+        raise ValueError("Verification results are for a different game version")
     tabs, figures = gallery(qa)
     tpl = Template(
         Path(__file__).with_name("release_report.html").read_text(encoding="utf8")
@@ -203,6 +207,7 @@ def build(qa, output):
             audit=render(DOC / "代码审查.md", "audit"),
             prototypes=screenshot(RUN / "prototypes.png"),
             experience=render(DOC / "体验优化.md", "experience"),
+            release_checks=render(DOC / f"验收-v{version()}.md", "release"),
             sections=render(DOC / "验收记录.md", "check"),
             strategy=render(ROOT / "STRATEGY.md", "strategy"),
             media=render(DOC / "资源.md", "assets"),
@@ -224,6 +229,6 @@ if __name__ == "__main__":
         default=ROOT / ".review/qa",
         help="directory containing Edge QA screenshots",
     )
-    ap.add_argument("--output", type=Path, default=DOC / "River-Club-v0.2.html")
+    ap.add_argument("--output", type=Path, default=REPORT)
     args = ap.parse_args()
     build(args.qa, args.output)

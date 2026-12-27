@@ -28,14 +28,17 @@ HEALTH = {"name": "river-club", "version": VERSION, "policy": "river-mccfr-v2"}
 
 
 def check_available():
-    with socket.socket() as check:
-        check.bind(ADDRESS)
+    # Match the listener used by asyncio. On POSIX create_server permits
+    # closed connections in TIME_WAIT, never sharing a live listening port.
+    # On Windows it deliberately leaves SO_REUSEADDR off.
+    with socket.create_server(ADDRESS, reuse_port=False):
+        pass
 
 
 def wait_until_stopped():
     # A Windows venv launcher can exit slightly before its worker releases the
     # listener. Poll only after terminating our own test process. Never reuse
-    # the socket or send a request to an unexpected instance.
+    # another game's listener or send a request to an unexpected instance.
     deadline = time.monotonic() + 3
     while True:
         try:
@@ -239,6 +242,7 @@ def run(root, *, fresh=False, chromium=False):
                         })()""")
                     page.goto(URL)
                     page.locator("nav button:enabled").first.wait_for()
+                    assert page.locator("footer").inner_text() == f"V {VERSION}"
                     if boot == 1:
                         click("新游戏")
                     else:
@@ -272,6 +276,7 @@ def run(root, *, fresh=False, chromium=False):
                         )
                     page.wait_for_timeout(400)
                     page.close()
+                    print(f"Offline boot {boot}: {VERSION} verified", flush=True)
         finally:
             browser.close()
     assert not errors, (errors, externals)

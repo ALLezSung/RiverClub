@@ -3,6 +3,7 @@
 import errno
 import hashlib
 import json
+import socket
 from zipfile import ZipFile
 
 import pytest
@@ -33,8 +34,9 @@ def tree(tmp_path):
     for group in GROUPS.values():
         for key in group:
             put(tmp_path, key)
+    put(tmp_path, "VERSION", version().encode())
     for name in ("package.json", "package-lock.json"):
-        put(tmp_path, "frontend/" + name, b'{"version":"0.2.0"}')
+        put(tmp_path, "frontend/" + name, (ROOT / "frontend" / name).read_bytes())
     return tmp_path
 
 
@@ -57,7 +59,11 @@ def built(tree):
         "renderer": {"file": "assets/gl-12345678.js", "imports": ["index.html"]},
     }
     put(dist, ".vite/manifest.json", json.dumps(data).encode())
-    put(dist, "assets/a-12345678.js", b'import("./gl-12345678.js")')
+    put(
+        dist,
+        "assets/a-12345678.js",
+        json.dumps(version()).encode() + b';import("./gl-12345678.js")',
+    )
     put(dist, "assets/gl-12345678.js")
     put(dist, "assets/a-12345678.css", b"url(/assets/b-12345678.woff2)")
     put(dist, "assets/b-12345678.woff2")
@@ -82,7 +88,9 @@ def test_source_checkout_has_complete_lists_without_dev_install(tree):
     assert not any(
         k.startswith(("frontend/dist/", "runtime/", "assets/")) for k in expected
     )
-    assert "docs/River-Club-v0.2.html" not in expected
+    assert not any(
+        k.startswith("docs/River-Club-v") and k.endswith(".html") for k in expected
+    )
     assert "frontend/public/audio/foley.wav" in expected
     assert "tests/fixtures/v01.json" in expected
     assert "training/reports/arena.json" in expected
@@ -165,6 +173,14 @@ def test_stale_audio_and_mismatched_vite_index(built):
         frontend(built)
 
 
+def test_player_rejects_an_outdated_build(built):
+    # A longer patch number can contain the entire requested version.
+    stale = json.dumps(version() + "0").encode()
+    put(built, "frontend/dist/assets/a-12345678.js", stale)
+    with pytest.raises(ValueError, match="version is stale"):
+        frontend(built)
+
+
 def test_manifest_does_not_allow_unresolved_or_private_inputs(built):
     p = built / "frontend/dist/.vite/manifest.json"
     data = json.loads(p.read_bytes())
@@ -214,8 +230,8 @@ def test_each_player_edition_has_only_one_launcher_and_runtime(built, target):
 
 
 def test_version_and_release_metadata(tree):
-    assert version(tree) == "0.2.0"
-    put(tree, "frontend/package.json", b'{"version":"0.2.1"}')
+    assert version(tree) == version()
+    put(tree, "frontend/package.json", b'{"version":"99.88.77"}')
     with pytest.raises(ValueError, match="version"):
         version(tree)
 
@@ -287,6 +303,31 @@ def test_failed_build_or_rename_preserves_existing_packages(tree, monkeypatch):
     with pytest.raises(PermissionError, match="locked"):
         publish(dest, packages)
     assert {f.name: f.read_bytes() for f in dest.iterdir()} == previous
+
+
+def test_probe_rejects_a_live_listener_then_accepts_restart(monkeypatch):
+    # Close the server side first to leave a connection in TIME_WAIT on macOS.
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        address = listener.getsockname()
+        monkeypatch.setattr(offline_qa, "ADDRESS", address)
+        with pytest.raises(OSError):
+            offline_qa.check_available()
+        with socket.create_connection(address, timeout=3) as client:
+            conn, _ = listener.accept()
+            with conn:
+                conn.shutdown(socket.SHUT_WR)
+                assert client.recv(1) == b""
+    offline_qa.wait_until_stopped()
+    offline_qa.check_available()
+
+
+def test_probe_never_swallows_unrelated_errors(monkeypatch):
+    def denied():
+        raise PermissionError(errno.EACCES, "access denied")
+
+    monkeypatch.setattr(offline_qa, "check_available", denied)
+    with pytest.raises(PermissionError):
+        offline_qa.wait_until_stopped()
 
 
 def test_wait_for_own_listener_to_stop(monkeypatch):

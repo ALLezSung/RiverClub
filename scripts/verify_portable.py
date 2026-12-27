@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from scripts import release_macos, release_runtime
-from scripts.package_release import PREFIX
+from scripts.package_release import PREFIX, VERSION
 from scripts.release_files import (
     ASSET,
     DIST,
@@ -104,6 +104,9 @@ def inspect_archive(path, target):
                 raise ValueError(f"Unexpected ZIP member: {name}")
         if expected:
             raise ValueError(f"Missing ZIP members: {sorted(expected)}")
+        version_file = "VERSION" if target == "source" else "game/VERSION"
+        if z.read("River-Club/" + version_file).decode("ascii").strip() != VERSION:
+            raise ValueError("Wrong version inside ZIP")
         if target != "source":
             verify_assets(z, assets)
             for extension in (".js", ".css", ".woff2"):

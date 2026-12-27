@@ -1,15 +1,30 @@
-# River Club · 霓虹德州 v0.2.0
+# River Club · 霓虹德州 v0.2.1
 
 原创像素风单机德州扑克。2–8 人桌，支持本地对手、可选的大模型席位、存读档、个人统计与收藏复盘。
 
+## 下载 v0.2.1
+
+**普通玩家**请选择对应系统的发行包，无需安装 Python 或 Node.js。Mac 可在「关于本机」中确认芯片或处理器类型。
+
+| 电脑 | 下载 | 完整解压后双击 |
+| --- | --- | --- |
+| Windows 64 位 | [Windows x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.1/River-Club-v0.2.1-Windows-x64.zip) | `Start.bat` |
+| Mac · Apple 芯片 | [macOS arm64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.1/River-Club-v0.2.1-macOS-arm64.zip) | `Start.command` |
+| Mac · Intel 芯片 | [macOS x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.1/River-Club-v0.2.1-macOS-x64.zip) | `Start.command` |
+
+[正式发布页](https://github.com/ALLezSung/RiverClub/releases/tag/v0.2.1) · [SHA-256 校验清单](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.1/River-Club-v0.2.1-SHA256.txt) · [开发者源码包](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.1/River-Club-v0.2.1-source.zip) · [更新记录](CHANGELOG.md)
+
+**开发者**优先下载经过独立构建验证的自定义源码包，或通过 Git 克隆项目。GitHub 自动生成的 ZIP、TAR.GZ 也可从源码构建。只有 Git 检出包含重制音乐需要的原始母带。
+
 ## 开始游戏
 
-- **普通玩家**请在[发行页](https://github.com/ALLezSung/RiverClub/releases)选择对应系统的 ZIP，整个解压到可写目录。Windows x64 双击 `Start.bat`，Apple 芯片和 Intel Mac 分别选择 arm64、x64，使用 `Start.command`。保留启动窗口，浏览器会自动打开[本机牌桌](http://127.0.0.1:8765/)。详见[玩家说明](docs/玩家说明.txt)。
-- **开发者**从源码包或 Git 仓库按下文安装依赖并构建。Windows 开发目录的 [Start.bat](Start.bat) 会在首次缺少前端成品时构建。项目本机工作目录为 `D:\DeskBox\Files\proj\Poker`，沿用原有 `.venv` 和 `data/river.db`。
+- 将整个 ZIP 解压到可写目录，双击表中的启动文件。保留启动窗口，浏览器会自动打开[本机牌桌](http://127.0.0.1:8765/)。详见[玩家说明](docs/玩家说明.txt)。
+- macOS 请使用系统归档实用工具解压。发行包未使用 Apple Developer ID 签名或公证，首次打开可能受到系统限制。请核对来源和哈希，参阅[启动与校验说明](docs/RELEASE.md)。
+- Windows 开发目录的 [Start.bat](Start.bat) 会在首次缺少前端成品时构建。项目本机工作目录为 `D:\DeskBox\Files\proj\Poker`，沿用原有 `.venv` 和 `data/river.db`。
 - 推荐桌面横屏 1920 × 1080，最小完整内容区 1280 × 720。可以全屏或缩小浏览器页面比例。
 - **退出前**点「保存游戏」，看到「已保存当前牌局」再关闭。在启动窗口按 Ctrl+C。不同目录的游戏各有数据库，切换版本先停止旧服务。若 8765 端口已有 River Club，启动器会打开该实例。开发目录可使用 `.\scripts\stop.ps1` 确认并停止当前实例。
 
-[打包与发布](docs/发行.md) · [本次体验优化与实测](docs/体验优化.md) · [逐项代码审查](docs/代码审查.md) · [原始开发计划](docs/plan.md) · [完整测试记录](docs/验收记录.md) · [策略评估](STRATEGY.md) · [统计口径](docs/统计口径.md) · [架构与兼容](docs/架构与兼容.md) · [美术、声音与许可](docs/资源.md)
+[本版验收](docs/验收-v0.2.1.md) · [打包与发布](docs/发行.md) · [本次体验优化与实测](docs/体验优化.md) · [逐项代码审查](docs/代码审查.md) · [原始开发计划](docs/plan.md) · [完整测试记录](docs/验收记录.md) · [策略评估](STRATEGY.md) · [统计口径](docs/统计口径.md) · [架构与兼容](docs/架构与兼容.md) · [美术、声音与许可](docs/资源.md)
 
 ## 第一场比赛
 
@@ -63,11 +78,13 @@
 | `data/`、`.backup/` | 个人数据库和本机历史备份 | 不提交、不发布，清理临时文件时保留 |
 | `.review/` | 测试数据、截图、独立构建和验收副本 | 仅临时使用，保留需要的结果后再清理 |
 | `frontend/dist/`、`release/` | 本机前端成品、发行 ZIP 与 SHA-256 清单 | 不提交。只有玩家包内置前端成品 |
-| `docs/screenshots/` | 本机交付的独立截图 | 不提交。Git 中的 `docs/River-Club-v0.2.html` 已嵌入图文报告，源码 ZIP 可按步骤重新生成 |
+| `docs/screenshots/` | 发布页截图与本机截图 | 仅 `river-1920.png` 随 Git 保留。原始截图与可重建的离线 HTML 报告不进源码归档 |
 
 请用 [打包脚本](scripts/package_release.py) 生成发行包。直接压缩工作目录会混入个人数据和开发素材。历史差异包依赖 Git 提交 `f8091ce`，恢复前请阅读本机 `.backup/README.md` 和[恢复说明](docs/架构与兼容.md#历史差异备份)。
 
 ## 源码开发
+
+版本源是 [VERSION](VERSION)。执行 `python -B -m scripts.release_version` 可核对前端依赖清单、版本和下载链接。升级步骤与归档自检见[发行指南](docs/发行.md)。
 
 已验证 Python 3.14.10、Node.js 26 和 npm 12。源码包没有 Python 运行时，首次安装依赖需要本地缓存或网络。可使用 uv，也可由 `scripts\setup.bat` 回退到 python 和 pip。修改前端后记得重新构建，启动脚本只会在缺少成品时自动构建。
 

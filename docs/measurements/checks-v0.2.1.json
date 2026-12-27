@@ -1,0 +1,29 @@
+{
+  "version": "0.2.1",
+  "pytest": {
+    "v2": 304,
+    "v1": 304
+  },
+  "suites_passed": [
+    "browser_smoke",
+    "settings_qa",
+    "deck_qa",
+    "visual_qa",
+    "table_qa",
+    "chips_qa",
+    "betting_qa",
+    "career_qa",
+    "presentation_qa",
+    "adaptive_qa",
+    "sound_qa",
+    "sync_qa",
+    "focus_qa",
+    "reveal_qa",
+    "spectator_qa",
+    "deadline_qa",
+    "recovery_qa",
+    "replay_sync_qa"
+  ],
+  "production_frontend": "index-DE1Sr8xb.js",
+  "audit": true
+}

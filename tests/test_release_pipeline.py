@@ -71,6 +71,15 @@ def test_release_workflow_is_pinned_and_write_is_scoped():
     assert "github.ref_type == 'tag'" in post
     assert "--verify-tag" in post and "--draft" in post and "== publish" in post
     assert not re.search(r"(?m)^\s*-\s*uses:\s*(?!\S+@[a-f0-9]{40}\b)\S", data)
+    assert "scripts.check_archive" in pre
+    assert "--notes-file" in post and "docs/RELEASE.md" in post
+    assert (
+        "--prerelease=false --latest" in post
+        and "Published releases cannot be replaced" in post
+    )
+    assert "$id/assets" in post and post.index("$id/assets") < post.index(
+        "--draft=false"
+    )
     assert set(re.findall(r"- target: ([\w-]+)", data)) == set(TARGETS)
 
 
