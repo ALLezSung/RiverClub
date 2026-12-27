@@ -1,0 +1,83 @@
+{
+  "2": {
+    "games": 72,
+    "samples": {
+      "decisions": 20005,
+      "exact": 19433,
+      "unmapped": 367,
+      "remapped": 205
+    },
+    "p95_ms": 0.94,
+    "results": {
+      "easy": {
+        "seats": 48,
+        "mean_rank": 1.71,
+        "wins": 14
+      },
+      "normal": {
+        "seats": 48,
+        "mean_rank": 1.44,
+        "wins": 27
+      },
+      "hard": {
+        "seats": 48,
+        "mean_rank": 1.35,
+        "wins": 31
+      }
+    }
+  },
+  "6": {
+    "games": 72,
+    "samples": {
+      "decisions": 57446,
+      "exact": 54655,
+      "remapped": 1090,
+      "unmapped": 1701
+    },
+    "p95_ms": 1.58,
+    "results": {
+      "easy": {
+        "seats": 144,
+        "mean_rank": 4.32,
+        "wins": 10
+      },
+      "normal": {
+        "seats": 144,
+        "mean_rank": 3.38,
+        "wins": 22
+      },
+      "hard": {
+        "seats": 144,
+        "mean_rank": 2.81,
+        "wins": 40
+      }
+    }
+  },
+  "8": {
+    "games": 72,
+    "samples": {
+      "decisions": 68415,
+      "exact": 64767,
+      "remapped": 1505,
+      "unmapped": 2143
+    },
+    "p95_ms": 1.57,
+    "results": {
+      "easy": {
+        "seats": 192,
+        "mean_rank": 5.65,
+        "wins": 5
+      },
+      "normal": {
+        "seats": 192,
+        "mean_rank": 4.39,
+        "wins": 21
+      },
+      "hard": {
+        "seats": 192,
+        "mean_rank": 3.46,
+        "wins": 46
+      }
+    }
+  }
+}
