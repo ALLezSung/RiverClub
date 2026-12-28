@@ -52,6 +52,7 @@
     "backend/poker/session/feed.py",
     "backend/poker/storage/__init__.py",
     "backend/poker/storage/journal.py",
+    "backend/poker/storage/saves.py",
     "backend/poker/tournament.py",
     "backend/poker/web/__init__.py"
   ],
@@ -60,6 +61,8 @@
     "backend/poker/agents/v2/policy_v2.json"
   ],
   "licenses": [
+    "LICENSE",
+    "NOTICE",
     "licenses/@fontsource-press-start-2p.txt",
     "licenses/@fontsource-silkscreen.txt",
     "licenses/lucide-react.txt",
@@ -141,12 +144,14 @@
     "frontend/src/ui/Settings.tsx",
     "frontend/src/ui/SettingsDialog.tsx",
     "frontend/src/ui/prefs.css",
+    "frontend/src/ui/saves.css",
     "frontend/src/useSession.ts",
     "frontend/tsconfig.json",
     "frontend/vite.config.ts"
   ],
   "development": [
     ".gitattributes",
+    ".github/workflows/checks.yml",
     ".github/workflows/release.yml",
     ".gitignore",
     "Start.bat",
@@ -156,6 +161,7 @@
     "scripts/api.bat",
     "scripts/check_archive.py",
     "scripts/check_project.py",
+    "scripts/check_scope.py",
     "scripts/ci_release.py",
     "scripts/collect_licenses.py",
     "scripts/dev.bat",
@@ -172,9 +178,9 @@
     "scripts/release_report.py",
     "scripts/release_runtime.json",
     "scripts/release_runtime.py",
+    "scripts/release_version.py",
     "scripts/setup.bat",
     "scripts/stop.ps1",
-    "scripts/release_version.py",
     "scripts/verify_portable.py"
   ],
   "tests": [
@@ -196,6 +202,8 @@
     "tests/endurance_qa.py",
     "tests/fixtures/v01.json",
     "tests/focus_qa.py",
+    "tests/interaction_qa.py",
+    "tests/menu_qa.py",
     "tests/offline_qa.py",
     "tests/performance_qa.py",
     "tests/presentation_qa.py",
@@ -203,6 +211,7 @@
     "tests/replay_sync_qa.py",
     "tests/report_qa.py",
     "tests/reveal_qa.py",
+    "tests/saves_qa.py",
     "tests/scenarios.py",
     "tests/settings_qa.py",
     "tests/sound_qa.py",
@@ -210,6 +219,7 @@
     "tests/sync_qa.py",
     "tests/table_qa.py",
     "tests/test_career.py",
+    "tests/test_checks.py",
     "tests/test_commit.py",
     "tests/test_edge_regressions.py",
     "tests/test_engine.py",
@@ -231,6 +241,7 @@
     "tests/test_review_session_02.py",
     "tests/test_review_stats_02.py",
     "tests/test_rules_review.py",
+    "tests/test_saves.py",
     "tests/test_session.py",
     "tests/test_strategy.py",
     "tests/test_transport.py",
@@ -267,35 +278,22 @@
     "training/results.json"
   ],
   "documentation": [
+    "AGENTS.md",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "README.md",
-    "STRATEGY.md",
     "docs/RELEASE.md",
-    "docs/plan.md",
-    "docs/代码审查.md",
-    "docs/体验优化.md",
+    "docs/STRATEGY.md",
     "docs/发行.md",
     "docs/架构与兼容.md",
     "docs/玩家说明.txt",
     "docs/统计口径.md",
-    "docs/资源.md",
-    "docs/验收-v0.2.1.md",
-    "docs/验收记录.md"
+    "docs/资源.md"
   ],
   "measurements": [
     "docs/measurements/audio.json",
     "docs/measurements/audit.json",
     "docs/measurements/baseline-v01.json",
-    "docs/measurements/checks.json",
-    "docs/measurements/checks-v0.2.1.json",
-    "docs/measurements/edge-runs.json",
-    "docs/measurements/endurance.json",
-    "docs/measurements/experience/checks.json",
-    "docs/measurements/experience/design.json",
-    "docs/measurements/experience/edge-runs.json",
-    "docs/measurements/experience/endurance.json",
-    "docs/measurements/experience/prototypes.png",
-    "docs/measurements/release-audit.json",
     "docs/measurements/retrain.json"
   ]
 }

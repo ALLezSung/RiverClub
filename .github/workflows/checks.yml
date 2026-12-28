@@ -1,0 +1,66 @@
+name: River Club checks
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      level:
+        description: Check level
+        type: choice
+        options: [L1, L2, L3, L4]
+        default: L4
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+      BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+      LEVEL: ${{ inputs.level || 'auto' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.1'
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.10'
+          enable-cache: false
+      - name: Install pinned dependencies
+        run: |
+          uv venv --python 3.14.10 .venv &&
+            uv pip install --python .venv/Scripts/python.exe --link-mode copy -r requirements-dev.txt -c requirements-runtime.lock &&
+            uv pip check --python .venv/Scripts/python.exe &&
+            npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+      - name: Verify Git source archives
+        run: .venv/Scripts/python.exe -B -m scripts.check_archive
+      - name: Check the proposed merge or selected level
+        run: .venv/Scripts/python.exe -B scripts/check_project.py --base "$env:BASE" --level "$env:LEVEL"
+      - name: Keep synthetic measurements and screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.level == 'L4'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: River-Club-L4
+          path: |
+            .review/checks.json
+            .review/audit.json
+            .review/qa/*.png
+            .review/qa/*.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

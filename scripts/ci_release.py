@@ -113,7 +113,7 @@ def build(target, workspace, output):
         npm, "--prefix", "frontend", "ci", "--ignore-scripts", "--no-audit", "--no-fund"
     )
     if windows:
-        run(dev, "-B", "scripts/check_project.py")
+        run(dev, "-B", "scripts/check_project.py", "--level", "L3")
     else:
         run(npm, "--prefix", "frontend", "run", "build")
         run(

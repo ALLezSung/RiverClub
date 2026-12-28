@@ -1,4 +1,6 @@
-"""Slow presentation frames without changing the game, wall clock or settings."""
+"""Verify controlled frame pressure and recovery alongside a live game."""
+
+from urllib.parse import urlsplit
 
 from .edge import browser_game
 from .performance_qa import TRACK, PerfTable, click, leave
@@ -45,10 +47,14 @@ def run():
             "request",
             lambda req: (
                 writes.append(req.url)
-                if req.method == "POST" and req.url.endswith("/api/effects")
+                if req.method == "POST" and urlsplit(req.url).path == "/api/effects"
                 else None
             ),
         )
+        # Supply a stable 16 ms frame source even on software renderers.
+        # The throttle below delivers every third frame until the last pot.
+        # The server, actual sound graph and deck run on their normal clocks.
+        page.clock.install()
         page.add_init_script(
             ";".join("(" + body + ")()" for body in (MONITOR, TRACK, THROTTLE))
         )
@@ -81,8 +87,10 @@ def run():
         assert result["limitedFrames"] > 0
         original = session.version
         page.evaluate("slowQA=false")
-        page.wait_for_timeout(800)
+        page.clock.run_for(800)
         assert page.locator(".app.limited").is_visible()
+        # Allow the partial slow window to roll over, then four steady ones.
+        page.clock.run_for(4500)
         page.locator(".app.game.decor").wait_for()
         assert not page.locator(".night-air").count()
         assert not page.locator(".rail>*,.counter").count()

@@ -19,7 +19,8 @@ from playwright.sync_api import sync_playwright
 
 from scripts.package_release import VERSION
 
-from .presentation_qa import MONITOR
+from .presentation_qa import MONITOR, check_audio
+from .sync_qa import click, exit_game, menu
 from .workspace import temporary_directory
 
 ADDRESS = ("127.0.0.1", 8765)
@@ -92,7 +93,9 @@ def server(root, data):
     process = subprocess.Popen(start, cwd=root, env=env, creationflags=flags)
     try:
         opener = build_opener(ProxyHandler({}))
-        for _ in range(100):
+        # A cold hosted runner may need extra time to load native extensions.
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"release exited with {process.returncode}")
             try:
@@ -110,7 +113,7 @@ def server(root, data):
             env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            timeout=12,
+            timeout=30,
             creationflags=flags,
         )
         assert probe.returncode == 0 and b"already running" in probe.stdout, (
@@ -143,12 +146,48 @@ def finish_hand(page):
     raise AssertionError("Unfinished hand after restart")
 
 
+def save(page):
+    click(page, "保存游戏")
+    page.get_by_text("已保存当前牌局").wait_for()
+    (row,) = page.request.get(URL + "/api/saves").json()
+    return row
+
+
+def check_overwrite(page, original):
+    finish_hand(page)
+    game = page.request.get(URL + "/api/menu").json()["state"]["game"]
+    assert game["done"]
+    if game["over"]:
+        click(page, "关闭排名")
+    click(page, "收藏本手")
+    page.get_by_role("button", name="已收藏").wait_for()
+    updated = save(page)
+    assert updated["id"] == original["id"] and updated["stamp"] > original["stamp"]
+    assert updated["custom"] and updated["title"] == "重启测试"
+    exit_game(page)
+    menu(page)
+    stats = page.request.get(URL + "/api/career").json()
+    history = page.request.get(URL + "/api/history").json()
+    assert stats["totals"]["hands"] == len(history["items"]) == 1
+    click(page, "加载存档")
+    click(page, "删除")
+    assert updated["title"] in page.get_by_role("alertdialog").inner_text()
+    click(page, "确认删除")
+    page.get_by_text("暂无存档").wait_for()
+    assert page.request.get(URL + "/api/saves").json() == []
+    assert page.request.get(URL + "/api/career").json() == stats
+    assert page.request.get(URL + "/api/history").json() == history
+    key = history["items"][0]["id"]
+    assert page.request.get(URL + "/api/review/" + key).json()["steps"] > 1
+
+
 def run(root, *, fresh=False, chromium=False):
     if fresh and (root / "data").exists():
         raise ValueError("Expected a fresh extraction, never use an existing database")
     errors = []
     externals = []
     resources = set()
+    original = None
     with temporary_directory() as data, sync_playwright() as p:
         browser = p.chromium.launch(
             channel=None if chromium else "msedge", headless=True
@@ -191,9 +230,6 @@ def run(root, *, fresh=False, chromium=False):
                             else None
                         ),
                     )
-
-                    def click(label):
-                        page.get_by_role("button", name=label, exact=True).first.click()
 
                     if boot == 1:
                         assert page.request.get(URL + "/api/saves").json() == []
@@ -241,14 +277,20 @@ def run(root, *, fresh=False, chromium=False):
                         return /webgl/.test(type)?null:get.call(this,type,...args)}
                         })()""")
                     page.goto(URL)
-                    page.locator("nav button:enabled").first.wait_for()
+                    menu(page)
                     assert page.locator("footer").inner_text() == f"V {VERSION}"
+                    check_audio(page)
                     if boot == 1:
-                        click("新游戏")
+                        click(page, "新游戏")
                     else:
-                        assert len(page.request.get(URL + "/api/saves").json()) == 1
-                        click("加载存档")
-                        page.locator(".saves button").first.click()
+                        assert original is not None
+                        assert page.request.get(URL + "/api/saves").json() == [original]
+                        click(page, "加载存档")
+                        click(page, "重命名")
+                        page.get_by_role("textbox", name="存档名称").fill("重启测试")
+                        click(page, "确认重命名")
+                        page.get_by_text("重启测试", exact=True).wait_for()
+                        click(page, "载入")
                     page.locator(".scene canvas").wait_for()
                     assert page.locator(".seat").count() == 2
                     page.locator(".hole img").first.wait_for()
@@ -256,24 +298,16 @@ def run(root, *, fresh=False, chromium=False):
                     current = page.request.get(URL + "/api/menu").json()
                     assert current["effects"]["ink"] == "four"
                     game = current["state"]["game"]
-                    page.wait_for_function(
-                        "audioLog.loops.length && audioLog.hits.length"
-                    )
+                    page.wait_for_function("audioLog.loops.length >= 2")
                     if boot == 1:
-                        click("保存游戏")
-                        page.get_by_text("已保存当前牌局").wait_for()
+                        original = save(page)
                         hole = game["seats"][0]["hole"]
                     else:
                         assert game["seats"][0]["hole"] == hole
                         assert page.locator(".scene canvas").evaluate(
                             "c=>Boolean(c.getContext('2d'))"
                         )
-                        finish_hand(page)
-                        settled = page.request.get(URL + "/api/menu").json()
-                        assert settled["state"]["game"]["done"]
-                        page.wait_for_function(
-                            "audioLog.loops.length && audioLog.hits.length"
-                        )
+                        check_overwrite(page, original)
                     page.wait_for_timeout(400)
                     page.close()
                     print(f"Offline boot {boot}: {VERSION} verified", flush=True)
@@ -286,7 +320,8 @@ def run(root, *, fresh=False, chromium=False):
         for name in ["neon.wav", "velvet.wav", "podium.wav", "foley.wav", "clips.json"]
     )
     print(
-        "Isolated launch, second launch, audio, profile, settings, save, reload, full hand and Canvas fallback OK.",
+        "Restart, audio, profile, settings, save, rename, reload, overwrite, deletion, "
+        "statistics, replay and Canvas fallback OK.",
         len(resources),
         "local resources. External page requests:",
         len(externals),

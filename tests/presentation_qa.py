@@ -36,6 +36,23 @@ MONITOR = """()=>{
 }"""
 
 
+def check_audio(page):
+    # Music, the shot bank and clip metadata load independently on first
+    # gesture. Verify actual playback before the one-shot deal starts.
+    hits = page.evaluate("audioLog.hits.length")
+    page.get_by_role("button", name="游戏设置", exact=True).click()
+    page.wait_for_function("audioLog.loops.length")
+    for i in range(40):
+        page.get_by_role("tab", name=("音效", "效果")[i % 2]).click()
+        if page.evaluate("audioLog.hits.length") > hits:
+            break
+        page.wait_for_timeout(250)
+    else:
+        raise AssertionError("No Web Audio cues from the settings panel")
+    page.keyboard.press("Escape")
+    page.locator("article.settings").wait_for(state="detached")
+
+
 def run():
     with browser_game(HeadsUp) as (session, browser, url):
         page = browser.new_page(viewport={"width": 1366, "height": 768})
@@ -99,6 +116,7 @@ def run():
         page.wait_for_selector(".home.crt")
         page.get_by_title("开启音效").click()
         page.wait_for_function("audioLog.loops.length===1")
+        check_audio(page)
         click("新游戏")
         page.wait_for_selector(".rail .flight")
         settings()
@@ -132,8 +150,9 @@ def run():
         close()
         page.wait_for_selector(".filled:nth-child(3) img:visible")
         page.wait_for_selector(".equity:visible")
-        snap("flop-equity")
+        # The server keeps dealing while the renderer encodes the screenshot.
         assert len(session.state()["game"]["board"]) == 3
+        snap("flop-equity")
         # Reload a live runout. A reconnect receives no prior action batch.
         page.reload()
         page.wait_for_selector(".equity")

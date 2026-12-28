@@ -7,7 +7,7 @@ import pytest
 
 from scripts.check_archive import build, verify
 from scripts.release_files import GROUPS, ROOT
-from scripts.release_version import SCREENSHOT
+from scripts.release_version import SCREENSHOTS
 
 
 def test_git_export_keeps_runtime_inputs_and_omits_production_sources(tmp_path):
@@ -21,16 +21,18 @@ def test_git_export_keeps_runtime_inputs_and_omits_production_sources(tmp_path):
     excluded = {
         *(f"assets/masters/original-{i}.wav" for i in range(4)),
         "docs/River-Club-v9.8.7.html",
-        "docs/measurements/table-v01.png",
-        "licenses/react-dom.txt",
-        SCREENSHOT,
+        ".archive/notes.txt",
+        *SCREENSHOTS,
     }
     included = {
         ".gitattributes",
         ".github/workflows/release.yml",
         "VERSION",
+        "LICENSE",
+        "NOTICE",
         "docs/RELEASE.md",
-        "docs/measurements/experience/prototypes.png",
+        "docs/measurements/audit.json",
+        "docs/STRATEGY.md",
         "frontend/public/other.wav",
         *GROUPS["media"],
         *GROUPS["policies"],

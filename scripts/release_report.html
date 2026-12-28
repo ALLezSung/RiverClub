@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>River Club v${version} · 体验优化、验收与策略评估</title>
+<title>River Club v${version} · 本机验收与策略评估</title>
 <style>
 :root{color-scheme:dark;--felt:#101124;--deep:#090b1a;--type:#f5f1e8;--faint:#c0bfd8;--line:#343852;--mint:#6ce2bd;--gold:#ffcf72;--code:Consolas,monospace}
 *{box-sizing:border-box}
 body{background:var(--felt);color:var(--type);font:16px/1.8 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;margin:0}
 header{background:var(--deep);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .wrap{max-width:1376px;width:91%;margin:auto}
-nav,.word,.links,.metrics,.photo{display:flex;align-items:center}
+nav,.word,.links,.metrics{display:flex;align-items:center}
 nav{justify-content:space-between;gap:20px;min-height:66px}
 .word{font:900 19px/1 var(--code);letter-spacing:2px;color:var(--gold);gap:12px;white-space:nowrap}
 .word svg{width:22px;height:25px}
@@ -50,6 +50,10 @@ figcaption{font-size:14px;color:var(--faint);margin:12px 0}
 .legend small{display:inline-flex;gap:10px;align-items:center;color:var(--faint)}
 .legend small:before{content:"";height:10px;width:10px;background:var(--mint);display:inline-block}
 .legend small+small:before{background:#bbafe9}
+.legend small:last-child:before{background:#ff95ad}
+#latency{white-space:nowrap}
+#latency td{font-family:var(--code)}
+#latency td,#latency thead th:not(:first-child){text-align:right}
 .plot{padding-block:10px;border-block:1px solid var(--line);margin-block:18px 0}
 .pair{--clr:var(--mint);display:grid;grid-template-columns:164px minmax(100px,1fr) 258px;gap:28px;align-items:center;min-height:45px;font-size:15px}
 .pair:nth-child(3){margin-bottom:8px;border-bottom:1px dashed var(--line);padding-bottom:9px}
@@ -98,59 +102,63 @@ footer a{color:var(--gold)}
 <nav class="wrap" aria-label="页内导航">
 <a class="word" href="#start"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M10 0h4v3h3v3h3v3h3v9h-3v3h-5v-3h-1v4h3v3H7v-3h3v-4H9v3H4v-3H1V9h3V6h3V3h3Z"/></svg>RIVER CLUB</a>
 <div class="links">
-<a href="#gallery">牌桌与牌面</a><a href="#conclusion">策略结论</a><a href="#audit">代码审查</a><a href="#validation">测试记录</a><a href="#strategies">评估明细</a><a href="#credits">素材来源</a>
+<a href="#gallery">游戏画面</a><a href="#validation">本机实测</a><a href="#architecture">系统架构</a><a href="#statistics">统计口径</a><a href="#strategies">策略评估</a><a href="#credits">素材来源</a>
 </div>
 </nav>
 </header>
 <main class="wrap">
 <section id="start">
 <div class="intro">
-<div><div class="kicker">River Club &nbsp;/&nbsp; Windows + macOS</div>
-<h1><small>RIVER CLUB　v${version}</small>霓虹德州</h1>
-<p>悬停放大公共牌，滑块靠近大盲倍数时自动吸附。牌桌显示所有非零面额，档案可按起手牌查看胜率。</p>
-<a class="tag" href="#validation">查看交互对比与性能实测 ↓</a></div>
-<a href="#gallery" class="plate" aria-label="查看牌面和牌桌截图"></a>
+<div><div class="kicker">River Club &nbsp;/&nbsp; L4</div>
+<h1><small>RIVER CLUB　v$version</small>霓虹德州</h1>
+<p>离线验收报告。浏览器画面、交互实测和规则审计来自本次完整检查，策略对照使用项目保留的评估数据。</p>
+<a class="tag" href="#validation">查看本机实测结果 ↓</a></div>
+<a href="#gallery" class="plate" aria-label="查看游戏截图"></a>
 </div>
 <div class="metrics">
 <div><strong>$tests</strong><span>默认策略通过的自动测试</span></div>
-<div><strong>$games</strong><span>正式策略对照场次</span></div>
-<div><strong>$fps FPS</strong><span>v0.2 八人七池 · 1080p</span></div>
-<div><strong>$hands</strong><span>v0.2 半小时测试参与手数</span></div>
+<div><strong>$tournaments</strong><span>独立规则审计场次</span></div>
+<div><strong>$fps FPS</strong><span>八人七池 · $width × $height</span></div>
+<div><strong>$hands</strong><span>持续运行 $minutes 分钟的参与手数</span></div>
 </div>
 </section>
 <section id="gallery" class="block"><div class="kicker">01 / At the table</div><h2>从牌桌到复盘</h2>
 <div class="tabs" role="group" aria-label="切换测试截图">$tabs</div>
 <div id="slides" aria-live="polite">$figures</div>
 </section>
-<section id="conclusion" class="block">
-<div class="kicker">02 / Matched seats</div>
-<h2>新版与旧版的配对名次差</h2>
-<p class="caption">名次差按新版减旧版计算。图中的点是 ${seeds} 个种子各自轮换座位后的平均差，横线表示约 95% 区间。零线左侧表示新版平均排名更靠前。区间跨过零时，本组暂时无法判断哪版占优。</p>
-<div class="legend"><small>名次改善</small><small>未能分辨差异</small></div>
-$forest
+<section id="validation" class="block">
+<div class="kicker">02 / Local measurements</div><h2>本机实测</h2>
+<p class="caption">完整检查耗时 $duration 分钟，包含 $suites 组浏览器检查。旧版策略通过 $legacy 项自动测试。独立规则审计还核对了 $snapshots 次快照恢复。</p>
+<h3>控件响应时间</h3>
+<p class="caption">Edge $edge，每项 $samples 次。表内单位为毫秒，按中位数 / P95 排列。连续拖动音量滑块共发出 $writes 次更新请求。</p>
+<div class="scroll" tabindex="0">
+<table id="latency">
+<thead><tr><th>操作</th><th>事件排队</th><th>DOM 更新</th><th>绘制机会</th><th>过渡完成</th><th>写入回执</th></tr></thead>
+<tbody>$interactions</tbody>
+</table>
+</div>
+<p class="caption">从输入事件计时。连续两次动画帧回调之间有一次绘制机会，实际显示还受设备和浏览器影响。过渡完成同时等待控件动画结束。写入回执记录收到成功响应的时间。未采集或不适用的项目显示「—」。</p>
 </section>
-<article class="block" id="audit">
-<div class="kicker">03 / Code review</div><h2>按开发计划逐项审查</h2>
-<div class="reading">$audit</div>
+<article class="block" id="architecture">
+<div class="kicker">03 / Architecture</div><h2>系统架构与兼容</h2>
+<div class="reading">$architecture</div>
 </article>
-<article class="block" id="validation">
-<div class="kicker">04 / Verification</div><h2>v${version} 发布验收</h2>
-<div class="reading">$release_checks</div>
-<h2>v0.2 体验优化与实测</h2>
-<figure><img src="$prototypes" width="1280" alt="筹码、公共牌悬停、淘汰标识和下注滑块的原型对照"></figure>
-<div class="reading">$experience</div>
-<h2>优化前的 v0.2 验收记录</h2>
-<div class="reading">$sections</div>
+<article class="block" id="statistics">
+<div class="kicker">04 / Statistics</div><h2>玩家统计口径</h2>
+<div class="reading">$stats</div>
 </article>
 <article class="block" id="strategies">
-<div class="kicker">05 / Benchmarks</div><h2>策略评估与复现</h2>
+<div class="kicker">05 / Matched seats</div><h2>近似 GTO 策略评估</h2>
+<p class="caption">策略对照包含 $games 场比赛。配对名次差按策略 v2 减 v1 计算。图中的点是 $seeds 个种子各自轮换座位后的平均差，横线表示约 95% 区间。零线左侧表示 v2 平均排名更靠前。区间跨过零时，本组暂时无法判断哪版占优。</p>
+<div class="legend"><small>名次改善</small><small>未能分辨差异</small><small>名次下降</small></div>
+$forest
 <div class="reading">$strategy</div>
 </article>
 <article class="block" id="credits">
 <div class="kicker">06 / Credits</div><h2>美术、声音与许可</h2>
 <div class="reading">$media</div>
 </article>
-<footer><span>River Club v${version}　·　完整源码、统计口径和原始评估数据随项目提供</span><a href="#start">回到顶部 ↑</a></footer>
+<footer><span>River Club v$version　·　画面与测量来自隔离测试环境</span><a href="#start">回到顶部 ↑</a></footer>
 </main>
 <script>
 const buttons=Array.from(document.querySelectorAll('.tabs button'));

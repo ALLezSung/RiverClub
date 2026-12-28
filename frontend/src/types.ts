@@ -120,7 +120,14 @@ export type GamePreferences = {
   profiles: Profile[];
   settings_version: string;
 };
-export type SaveSummary = { id: string; stamp: number; title: string };
+export type SaveSummary = {
+  id: string;
+  stamp: number | null;
+  title: string;
+  summary: string;
+  custom: boolean;
+  revision: number;
+};
 export const fmt = (x: number) => x.toLocaleString("en-US");
 export const streets = ["翻牌前", "翻牌圈", "转牌圈", "河牌圈"];
 export const modes: Record<string, string> = {

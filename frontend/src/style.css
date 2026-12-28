@@ -350,6 +350,31 @@ nav {
   padding: 15px;
   position: fixed;
 }
+/* Tint the moving skyline once. A viewport-sized blur has to be
+   recomputed on every parallax frame, even while dragging a slider. */
+.lobby-frame:not([hidden]) {
+  display: contents;
+}
+.home .shade {
+  backdrop-filter: none;
+  background: #100b2bbb;
+}
+.home > .shade > :is(article, .vault) {
+  animation: reveal 0.18s ease-out;
+}
+.home:not(.decor) .shade > :is(article, .vault) {
+  animation: none;
+}
+/* Retain the pixel hover and press states without moving the target. */
+:is(.tabs, .settings-panel, .saves, .vault) button {
+  transition: none;
+}
+:is(.tabs, .settings-panel, .saves, .vault) button:hover:not(:disabled) {
+  transform: none;
+}
+:is(.tabs, .settings-panel, .saves, .vault) button:active:not(:disabled) {
+  transform: translateY(1px);
+}
 article {
   width: min(92vw, 490px);
   max-height: 92vh;
@@ -471,16 +496,11 @@ h3 {
   border-top: 2px dashed #554875;
   padding-top: 18px;
 }
-.saves button,
 .wide {
   width: 100%;
   margin: 6px 0;
   justify-content: space-between;
   text-align: left;
-}
-.saves small {
-  display: block;
-  margin-top: 6px;
 }
 .toast {
   position: fixed;

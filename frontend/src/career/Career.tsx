@@ -16,10 +16,17 @@ import { History } from "./History";
 import { Replay } from "./Replay";
 import "./career.css";
 
-export function Career({ close }: { close: () => void }) {
+export function Career({
+  close,
+  item,
+  watch,
+}: {
+  close: () => void;
+  item?: Saved;
+  watch: (item?: Saved) => void;
+}) {
   const [book, set] = useState<Book>();
   const [tab, show] = useState(0);
-  const [item, watch] = useState<Saved>();
   const [offset, page] = useState(0);
   const [error, fail] = useState("");
   const [damaged, recovery] = useState(false);
@@ -34,15 +41,13 @@ export function Career({ close }: { close: () => void }) {
       });
   }, []);
   useEffect(() => {
+    if (!item) return;
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || busy) return;
-      if (confirm) ask(0);
-      else if (item) watch(undefined);
-      else close();
+      if (e.key === "Escape") watch();
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [confirm, item, busy, close]);
+  }, [item, watch]);
   async function clear() {
     if (confirm === 1) {
       ask(2);
@@ -67,61 +72,68 @@ export function Career({ close }: { close: () => void }) {
   }
   if (item) return <Replay item={item} close={() => watch(undefined)} />;
   return (
-    <main className="profile-page">
-      <div className="vault">
-        <div className="book-head">
-          <button onClick={close}>
-            <ChevronLeft />
-            主菜单
-          </button>
-          <h2>
-            <UserRound />
-            玩家档案
-          </h2>
-          <span>RIVER CLUB</span>
+    <>
+      <ModalLayer close={close} className="profile-page">
+        <div
+          className="vault"
+          role="dialog"
+          aria-modal="true"
+          aria-label="玩家档案"
+        >
+          <div className="book-head">
+            <button onClick={close}>
+              <ChevronLeft />
+              主菜单
+            </button>
+            <h2>
+              <UserRound />
+              玩家档案
+            </h2>
+            <span>RIVER CLUB</span>
+          </div>
+          <div className="tabs" role="tablist">
+            {["生涯总览", "行为分析", "起手牌", "历史对局"].map((label, i) => {
+              const Icon = [Trophy, ChartNoAxesCombined, Grid2X2, Star][i];
+              return (
+                <button
+                  key={i}
+                  role="tab"
+                  aria-selected={tab === i}
+                  onClick={() => show(i)}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <div key={tab} className="book-content" role="tabpanel">
+            {tab === 3 ? (
+              <History key={offset} {...{ watch, offset, page }} />
+            ) : (
+              <>
+                {error && <p role="alert">{error}</p>}
+                {damaged && tab === 0 && (
+                  <section className="repair-book">
+                    <p>
+                      历史对局仍可查看。请先关闭游戏并备份 data
+                      文件夹。若无需恢复原有统计，可以清空统计后重新累计。
+                    </p>
+                    <button className="red" onClick={() => ask(1)}>
+                      清空损坏的统计
+                    </button>
+                  </section>
+                )}
+                {book && tab === 0 && (
+                  <Overview book={book} clear={() => ask(1)} />
+                )}
+                {book && tab === 1 && <Behavior book={book} />}
+                {book && tab === 2 && <Heatmap rows={book.cards} />}
+              </>
+            )}
+          </div>
         </div>
-        <div className="tabs" role="tablist">
-          {["生涯总览", "行为分析", "起手牌", "历史对局"].map((label, i) => {
-            const Icon = [Trophy, ChartNoAxesCombined, Grid2X2, Star][i];
-            return (
-              <button
-                key={i}
-                role="tab"
-                aria-selected={tab === i}
-                onClick={() => show(i)}
-              >
-                <Icon />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div key={tab} className="book-content" role="tabpanel">
-          {tab === 3 ? (
-            <History key={offset} {...{ watch, offset, page }} />
-          ) : (
-            <>
-              {error && <p role="alert">{error}</p>}
-              {damaged && tab === 0 && (
-                <section className="repair-book">
-                  <p>
-                    历史对局仍可查看。请先关闭游戏并备份 data
-                    文件夹。若无需恢复原有统计，可以清空统计后重新累计。
-                  </p>
-                  <button className="red" onClick={() => ask(1)}>
-                    清空损坏的统计
-                  </button>
-                </section>
-              )}
-              {book && tab === 0 && (
-                <Overview book={book} clear={() => ask(1)} />
-              )}
-              {book && tab === 1 && <Behavior book={book} />}
-              {book && tab === 2 && <Heatmap rows={book.cards} />}
-            </>
-          )}
-        </div>
-      </div>
+      </ModalLayer>
       {!!confirm && (
         <ModalLayer close={() => ask(0)} busy={busy}>
           <article role="alertdialog" aria-modal="true">
@@ -144,6 +156,6 @@ export function Career({ close }: { close: () => void }) {
           </article>
         </ModalLayer>
       )}
-    </main>
+    </>
   );
 }

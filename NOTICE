@@ -1,0 +1,15 @@
+River Club
+Copyright 2026 ALLezSung
+
+The project's original software, including the procedural playing card
+and scenery drawing code, is licensed under the Apache License, Version 2.0.
+See LICENSE for the complete terms.
+
+Standalone audio, audio masters, screenshots and trademarks are not part
+of the Apache-licensed software. Third-party software and fonts retain
+their respective licenses. See licenses/third-party/README.md and the
+license files distributed with the Python runtime.
+
+The bundled certifi package is distributed unchanged under MPL-2.0.
+Its source files are included in the runtime under site-packages/certifi.
+Upstream source distributions: https://pypi.org/project/certifi/#files

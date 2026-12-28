@@ -1,4 +1,4 @@
-import { createContext, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { request, Effects, EffectFrame } from "../types";
 
 export const defaults: Effects = {
@@ -14,7 +14,8 @@ export const defaults: Effects = {
   ui: 55,
 };
 export const Preferences = createContext(defaults);
-type Change = (d: Partial<Effects>) => void;
+type Change = (d: Partial<Effects>, dragging?: boolean) => void;
+const fields = Object.keys(defaults) as (keyof Effects)[];
 
 // Every committed server image is ordered within its process. Overlay only
 // local fields still waiting for acknowledgement, never a stale full form.
@@ -23,50 +24,74 @@ export function usePreferences(fail: (e: unknown) => void) {
   const server = useRef<EffectFrame | null>(null);
   const inFlight = useRef<Partial<Effects> | null>(null);
   const queued = useRef<Partial<Effects>>({});
+  const timer = useRef(0);
   function render() {
-    set({
+    const next = {
       ...defaults,
       ...server.current?.effects,
       ...inFlight.current,
       ...queued.current,
-    });
+    };
+    // WebSocket and POST can acknowledge the same optimistic state.
+    set((prev) =>
+      fields.every((key) => prev[key] === next[key]) ? prev : next,
+    );
   }
   function receive(frame: EffectFrame, live = false) {
     const old = server.current;
-    if (
-      old &&
-      (frame.instance !== old.instance
-        ? !live
-        : frame.effects_revision < old.effects_revision)
-    )
-      return;
+    if (old && frame.instance !== old.instance) {
+      // Only a live connection can replace the server. A pending gesture
+      // from another process must never overwrite the new profile.
+      if (!live) return;
+      clearTimeout(timer.current);
+      timer.current = 0;
+      queued.current = {};
+      inFlight.current = null;
+    } else if (old && frame.effects_revision < old.effects_revision) return;
     server.current = frame;
     render();
   }
   async function flush() {
+    clearTimeout(timer.current);
+    timer.current = 0;
     if (inFlight.current) return;
-    while (Object.keys(queued.current).length) {
+    while (!timer.current && Object.keys(queued.current).length) {
       const patch = queued.current;
       inFlight.current = patch;
       queued.current = {};
-      try {
-        const frame = await request<EffectFrame>(
-          "effects?snapshot=true",
-          patch,
-        );
-        receive(frame);
-      } catch (e) {
-        fail(e);
-      } finally {
-        inFlight.current = null;
-        render();
-      }
+      const frame = await request<EffectFrame>(
+        "effects?snapshot=true",
+        patch,
+      ).catch((error: unknown) => {
+        if (inFlight.current === patch) fail(error);
+      });
+      // This request may finish while its replacement already owns the queue.
+      if (inFlight.current !== patch) return;
+      if (frame) receive(frame);
+      inFlight.current = null;
+      render();
     }
   }
-  const change: Change = (patch) => {
-    queued.current = { ...queued.current, ...patch };
-    render();
-    void flush();
+  useEffect(() => {
+    const save = () => {
+      if (document.hidden) void flush();
+    };
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", save);
+    };
+  }, []);
+  const change: Change = (patch, dragging = false) => {
+    if (Object.keys(patch).length) {
+      queued.current = { ...queued.current, ...patch };
+      render();
+    }
+    if (dragging) {
+      // Preview each sample locally. A pause or the final release commits it.
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(flush, 100);
+    } else void flush();
   };
   return { prefs, change, receive };
 }
@@ -125,7 +150,15 @@ export function PreferencesTab({
                 max={100}
                 step={1}
                 value={p[k]}
-                onChange={(e) => change({ [k]: +e.target.value })}
+                onChange={(e) =>
+                  change(
+                    { [k]: +e.target.value },
+                    e.currentTarget.matches(":active"),
+                  )
+                }
+                onPointerUp={() => change({})}
+                onPointerCancel={() => change({})}
+                onBlur={() => change({})}
               />
               <b>{p[k]}%</b>
             </label>

@@ -101,7 +101,7 @@ def check_inspector(page, session, url):
     game = next(g for g in (Game(config, n) for n in range(20)) if g.actor == 0)
     session.store.save(game, False)
     click(page, "加载存档")
-    page.locator(".saves button").first.click()
+    click(page, "载入")
     page.locator(".moves").wait_for()
     page.locator(".all").click()
     page.keyboard.press("Shift+Tab")

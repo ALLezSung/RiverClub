@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Play,
@@ -17,9 +17,10 @@ import {
 import { CardInk, ImageCard, Sky } from "./table/Scene";
 import { SaveList } from "./ui/SaveList";
 import { IconButton } from "./ui/IconButton";
-import { Dialog } from "./ui/Dialog";
+import { Dialog, dismissLobby } from "./ui/Dialog";
 import { SettingsDialog } from "./ui/SettingsDialog";
 import { Table } from "./table/Table";
+import type { Saved } from "./career/data";
 import { Career } from "./career/Career";
 import { fmt } from "./types";
 import { useSession } from "./useSession";
@@ -41,10 +42,28 @@ function App() {
     | ""
     | "settings"
     | "career"
+    | { review: Saved }
     | "load"
     | { exit: { version: string; hand: number } }
   >("");
+  const review =
+    typeof panel === "object" && "review" in panel ? panel.review : undefined;
+  // A replay replaces the dialog. Keep the original trigger across remounts.
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const enter =
+    (name: "career" | "settings" | "load") =>
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      trigger.current = event.currentTarget;
+      open(name);
+    };
+  useLayoutEffect(() => {
+    if (!panel) {
+      trigger.current?.focus({ preventScroll: true });
+      trigger.current = null;
+    }
+  }, [panel]);
   const close = () => open("");
+  const dismiss = () => dismissLobby(close, prefs.decor);
   const openSettings = () => open("settings");
   const { prefs, receive, change } = usePreferences(fail);
   const sound = !prefs.muted;
@@ -138,11 +157,9 @@ function App() {
       <Preferences.Provider value={visual}>
         <CardInk.Provider value={prefs.ink}>
           <Sky />
-          {!g && panel !== "career" && visual.decor && <Atmosphere />}
-          {!g && panel === "career" ? (
-            <Career close={close} />
-          ) : !g ? (
-            <>
+          {!g && !review && visual.decor && <Atmosphere />}
+          {!g ? (
+            <div className="lobby-frame" hidden={!!review}>
               <header className="brand">
                 <span>
                   <Spade fill="currentColor" size={22} /> RIVER CLUB
@@ -191,17 +208,17 @@ function App() {
                     新游戏
                     <ChevronRight />
                   </button>
-                  <button className="big" onClick={() => open("load")}>
+                  <button className="big" onClick={enter("load")}>
                     <FolderOpen />
                     加载存档
                     <ChevronRight />
                   </button>
-                  <button className="big" onClick={() => open("career")}>
+                  <button className="big" onClick={enter("career")}>
                     <UserRound />
                     玩家档案
                     <ChevronRight />
                   </button>
-                  <button className="big" onClick={openSettings}>
+                  <button className="big" onClick={enter("settings")}>
                     <SlidersHorizontal />
                     游戏设置
                     <ChevronRight />
@@ -209,7 +226,7 @@ function App() {
                 </nav>
               </main>
               <footer>V {__RIVER_VERSION__}</footer>
-            </>
+            </div>
           ) : (
             <>
               <header className="hud">
@@ -258,10 +275,18 @@ function App() {
               />
             </>
           )}
+          {!g && (panel === "career" || review) && (
+            <Career
+              close={dismiss}
+              item={review}
+              watch={(item) => open(item ? { review: item } : "career")}
+            />
+          )}
           {panel === "settings" && (
             <SettingsDialog
               inGame={!!g}
-              {...{ close, prefs, change, fail, notify }}
+              close={dismiss}
+              {...{ prefs, change, fail, notify }}
             />
           )}
           {panel === "load" && (
@@ -269,12 +294,12 @@ function App() {
               kind="load"
               title="加载存档"
               icon={<FolderOpen />}
-              close={close}
+              close={dismiss}
             >
               <SaveList busy={busy} play={play} />
             </Dialog>
           )}
-          {typeof panel === "object" && (
+          {typeof panel === "object" && "exit" in panel && (
             <Dialog
               kind="exit"
               title="回到主菜单"
