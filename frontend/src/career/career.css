@@ -37,7 +37,6 @@ button.star.kept:disabled {
 .repair-book button {
   padding: 0.65em 1em;
 }
-.profile-page,
 .reviewer {
   height: 100%;
   width: 100%;
@@ -49,7 +48,8 @@ button.star.kept:disabled {
   font-size: clamp(14px, 0.96vw, 28px);
 }
 .profile-page {
-  background: linear-gradient(#100b2396, #160e2a29);
+  color: #fff4da;
+  font-size: clamp(14px, 0.96vw, 28px);
 }
 .vault {
   display: flex;
@@ -57,7 +57,7 @@ button.star.kept:disabled {
   width: clamp(900px, 79vw, 2520px);
   max-width: 96vw;
   height: 92vh;
-  background: #241c40f7;
+  background: #241c40;
   box-shadow:
     var(--shadow),
     inset 0 0 0 4px #37294b;

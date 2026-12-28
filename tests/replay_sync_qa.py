@@ -138,6 +138,11 @@ def run():
             session.game is None
             and session.store.journal.stats()["totals"]["hands"] == 0
         )
+        page.keyboard.press("Escape")
+        page.locator(".profile-page").wait_for()
+        page.keyboard.press("Escape")
+        page.locator(".profile-page").wait_for(state="detached")
+        assert page.locator("nav button:focus").inner_text().strip() == "玩家档案"
         assert not errors, errors
         print("Replay seek ordering, retry, immediate masking and final pause passed.")
 

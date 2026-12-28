@@ -1,13 +1,14 @@
 """The app version is independent from saved-game and policy schema versions."""
 
 import json
+import re
 from shutil import copyfile
 
 import pytest
 
 from backend.poker.api import APP_VERSION
 from scripts.release_files import ROOT, version
-from scripts.release_version import check, sync
+from scripts.release_version import SCREENSHOTS, check, sync
 
 
 @pytest.fixture
@@ -21,8 +22,6 @@ def mirrors(tmp_path):
         "CHANGELOG.md",
         "docs/RELEASE.md",
         "docs/发行.md",
-        f"docs/验收-v{APP_VERSION}.md",
-        f"docs/measurements/checks-v{APP_VERSION}.json",
     ):
         (tmp_path / key).parent.mkdir(exist_ok=True, parents=True)
         copyfile(ROOT / key, tmp_path / key)
@@ -71,10 +70,9 @@ def test_sync_does_not_bump_dependencies_or_history(mirrors):
         check(mirrors)
 
 
-def test_wrong_acceptance_results_fail(mirrors):
-    record = mirrors / f"docs/measurements/checks-v{APP_VERSION}.json"
-    record.write_text(json.dumps({"version": "invalid"}), encoding="utf8")
-    with pytest.raises(ValueError, match="acceptance"):
+def test_wrong_changelog_version_fails(mirrors):
+    (mirrors / "CHANGELOG.md").write_text("## v1.2.3", encoding="utf8")
+    with pytest.raises(ValueError, match="changelog"):
         check(mirrors)
 
 
@@ -86,3 +84,28 @@ def test_wrong_release_links_fail(mirrors):
     )
     with pytest.raises(ValueError, match="download link"):
         check(mirrors)
+
+
+def test_public_document_links_and_source_boundaries():
+    from scripts.release_files import source
+
+    contents = source()
+    for name, path in contents.items():
+        if path.suffix != ".md" or name.startswith("licenses/"):
+            continue
+        body = path.read_text(encoding="utf8")
+        for url in re.findall(r"\]\(([^)]+)\)", body):
+            if url.startswith(("https://", "http://", "#")):
+                continue
+            target = (path.parent / url.partition("#")[0]).resolve().relative_to(ROOT)
+            if target.as_posix() in SCREENSHOTS:
+                continue  # Published via Git, omitted in developer archives.
+            assert target.as_posix() in contents or any(
+                k.startswith(target.as_posix() + "/") for k in contents
+            ), (name, url)
+    assert "AGENTS.md" in contents and "CONTRIBUTING.md" in contents
+    for key in contents:
+        assert not key.startswith(
+            (".archive/", ".backup/", ".review/", "assets/masters/", "data/")
+        )
+        assert key != "docs/plan.md" and not key.startswith("docs/验收")

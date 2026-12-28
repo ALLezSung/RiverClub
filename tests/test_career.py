@@ -207,7 +207,8 @@ def test_snapshot_replay_and_once_only_ledger(tmp_path):
         s = Session(store)
         s.replace(table(2, 0, 200), new=True)
         assert store.journal.stats()["totals"]["hands"] == 0
-        first = await s.save(s.version)
+        # Preserve an independent earlier branch, as in a pre-overwrite database.
+        first = store.save(s.game, s.spectate, s.progress)
         s._act(("allin", 0))
         assert s.feed.reveal == 0
         with pytest.raises(ValueError):

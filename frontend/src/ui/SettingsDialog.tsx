@@ -55,8 +55,11 @@ export function SettingsDialog({
     };
   }, []);
 
+  // Once requested, finish loading the editable snapshot even if the
+  // player switches tabs. Keep in-game sound/effects independent of it.
+  const [wantGame, requestGame] = useState(!inGame);
   useEffect(() => {
-    if (tab || server) return;
+    if (!wantGame || server) return;
     let cancelled = false;
     setFailed(false);
     request<GamePreferences>("settings")
@@ -71,7 +74,7 @@ export function SettingsDialog({
     return () => {
       cancelled = true;
     };
-  }, [tab, server]);
+  }, [wantGame, server]);
 
   async function saveSettings() {
     if (!server || busy) return;
@@ -118,7 +121,10 @@ export function SettingsDialog({
             role="tab"
             aria-selected={tab === i}
             disabled={busy}
-            onClick={() => switchTab(i)}
+            onClick={() => {
+              if (!i) requestGame(true);
+              switchTab(i);
+            }}
           >
             {name}
           </button>

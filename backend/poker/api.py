@@ -20,6 +20,7 @@ from .engine.settings import checked_settings, initial_settings
 from .library import library
 from .session import AccountingError, Session
 from .storage import SettingsConflict, settings_version
+from .storage.saves import SaveConflict
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_VERSION = (ROOT / "VERSION").read_text(encoding="ascii").strip()
@@ -29,6 +30,15 @@ SERVER_LOOP = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
 
 
 Volume = Annotated[int, Field(ge=0, le=100)]
+
+
+class SaveEdit(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: int = Field(ge=0)
+
+
+class RenameSave(SaveEdit):
+    title: str
 
 
 class Effects(BaseModel):
@@ -141,6 +151,10 @@ def create_app(session: Session):
     async def storage_error(req, exc):
         return JSONResponse({"detail": "暂时无法读写本地数据，请重试"}, 503)
 
+    @app.exception_handler(SaveConflict)
+    async def stale_save(req, exc):
+        return JSONResponse({"detail": str(exc), "code": "save_conflict"}, 409)
+
     @app.exception_handler(SettingsConflict)
     async def stale_settings(req, exc):
         return JSONResponse({"detail": str(exc)}, 409)
@@ -174,6 +188,21 @@ def create_app(session: Session):
     @app.get("/api/saves")
     async def saves():
         return db.saves()
+
+    def check_save_menu():
+        if session.game is not None:
+            raise SaveConflict("当前牌局已开始，请回到主菜单后管理存档")
+
+    @app.post("/api/saves/{key}/rename")
+    async def rename_save(key: str, data: RenameSave):
+        check_save_menu()
+        return db.slots.rename(key, data.revision, data.title)
+
+    @app.post("/api/saves/{key}/delete")
+    async def delete_save(key: str, data: SaveEdit):
+        check_save_menu()
+        db.slots.delete(key, data.revision)
+        return dict(ok=True)
 
     @app.get("/api/menu")
     async def menu():
@@ -250,8 +279,14 @@ def create_app(session: Session):
 
     @app.post("/api/play")
     async def play(data: dict):
-        if not isinstance(data.get("version"), str) or (
-            data.get("op") == "load" and not isinstance(data.get("id"), str)
+        if not isinstance(data.get("version"), str):
+            raise ValueError("请求格式无效")
+        if data.get("op") == "load" and (
+            not isinstance(data.get("id"), str)
+            or (
+                "revision" in data
+                and (type(data["revision"]) is not int or data["revision"] < 0)
+            )
         ):
             raise ValueError("请求格式无效")
         if data["op"] == "new":

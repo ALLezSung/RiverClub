@@ -15,6 +15,7 @@ from ..analysis.career import Result
 from ..analysis.schema import DamagedCareer
 from ..engine import Game, InvalidAction
 from ..engine.settings import draw_settings
+from ..storage.saves import SaveConflict
 from ..tournament import Progress
 from .decisions import before_deadline
 from .delivery import PendingSave, enqueue
@@ -44,6 +45,7 @@ class Session:
         self.delay = delay
         self.clients = set()
         self.game = None
+        self.slot = None
         self.task = None
         self.pending = None
         self.revision = 0
@@ -113,7 +115,7 @@ class Session:
         for q in self.clients:
             enqueue(q, message)
 
-    def replace(self, g=None, spectate=False, progress=None, *, new=False):
+    def replace(self, g=None, spectate=False, progress=None, *, new=False, slot=None):
         if self.pending:
             raise ValueError("当前正在等待存档完成")
         # Read everything the replacement needs before retiring a live game.
@@ -125,6 +127,7 @@ class Session:
         if self.task:
             self.task.cancel()
         self.game, self.spectate, self.fast = g, spectate, False
+        self.slot = slot
         self.epoch = secrets.token_hex(8)
         self.notice = ""
         self.feed = HandFeed()
@@ -252,7 +255,8 @@ class Session:
             self.replace(game, new=True)
             return
         if op == "load":
-            self.replace(*self.store.resume(cmd["id"]))
+            snapshot, slot = self.store.slots.open(cmd["id"], cmd.get("revision"))
+            self.replace(*snapshot, slot=slot)
             return
         if op == "menu":
             self.replace()
@@ -315,12 +319,29 @@ class Session:
             self.pending = PendingSave(version)
             self.report()
             return await self.pending.wait(version, self.version)
-        return self.store.save(g, self.spectate, self.progress)
+        try:
+            return self._persist()
+        except SaveConflict:
+            # Discard same-version retries. Only a fresh request may create a slot.
+            self.report()
+            raise
+
+    def _persist(self):
+        # Bind only after commit, including when the HTTP caller disconnected
+        # while a model turn was pending.
+        try:
+            self.slot = self.store.slots.write(
+                self.game, self.spectate, self.progress, slot=self.slot
+            )
+        except SaveConflict:
+            self.slot = None
+            raise
+        return self.slot.id
 
     def finish_pending(self):
         if self.pending:
             waiting, self.pending = self.pending, None
-            waiting.persist(self.store, self.game, self.spectate, self.progress)
+            waiting.persist(self._persist)
 
     async def bot(self):
         g = self.game

@@ -91,12 +91,20 @@ def test_source_checkout_has_complete_lists_without_dev_install(tree):
     assert not any(
         k.startswith("docs/River-Club-v") and k.endswith(".html") for k in expected
     )
+    assert {"LICENSE", "NOTICE"} <= expected.keys()
     assert "frontend/public/audio/foley.wav" in expected
     assert "tests/fixtures/v01.json" in expected
     assert "training/reports/arena.json" in expected
     assert "scripts/release_runtime.json" in expected
     assert ".github/workflows/release.yml" in expected
     assert set(source()) == set(expected)
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_player_contains_original_license_and_notices(built, target):
+    files = player(built, target, runtime(built, target))
+    for key in ("LICENSE", "NOTICE", "licenses/third-party/README.md"):
+        assert files["game/" + key] == built / key
 
 
 def test_reviewed_tree_covers_all_live_code():
@@ -149,6 +157,8 @@ def test_unreviewed_and_sensitive_files_never_enter_either_build(built):
     [
         "backend/poker/agents/policy.json",
         "backend/poker/agents/v2/policy_v2.json",
+        "LICENSE",
+        "NOTICE",
         "licenses/third-party/python/uvicorn/LICENSE.md",
         "scripts/play.py",
         "frontend/dist/assets/gl-12345678.js",

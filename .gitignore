@@ -1,11 +1,14 @@
 # 本机数据、备份、验收工作区和发行产物
 /data/
 /.backup/
+/.archive/
+/docs/River-Club-v*.html
 /.review/
 /release/
 # 仅保留正式发布说明引用的代表性截图。
 /docs/screenshots/*.png
 !/docs/screenshots/river-1920.png
+!/docs/screenshots/saves.png
 # 防止手动复制或解压发行包时误收录成品
 /River-Club-v*-Windows-x64.zip
 /River-Club-v*-macOS-arm64.zip

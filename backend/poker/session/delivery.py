@@ -2,6 +2,8 @@
 
 import asyncio
 
+from ..storage.saves import SaveConflict
+
 
 def enqueue(queue: asyncio.Queue, frame: dict) -> None:
     """On overflow keep the last full snapshot of *each* independent stream.
@@ -51,9 +53,11 @@ class PendingSave:
             raise ValueError("无法保存此牌局")
         return await asyncio.shield(self.result)
 
-    def persist(self, store, game, spectate, progress):
+    def persist(self, write):
         try:
-            key = store.save(game, spectate, progress)
+            key = write()
+        except SaveConflict as exc:
+            self.result.set_exception(exc)
         except Exception:
             self.result.set_exception(ValueError("写入失败，原存档未改变"))
         else:

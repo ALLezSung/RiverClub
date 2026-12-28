@@ -1,7 +1,7 @@
-"""Create an offline reading copy of the Markdown verification reports.
+"""Build an offline report after scripts/check_project.py --level L4.
 
-The Markdown files and training/reports remain authoritative. Only named,
-synthetic Edge fixtures are embedded. No private database is opened.
+Only synthetic test data, maintained documentation and the retained policy
+evaluation are embedded. Nothing is read from the player database.
 """
 
 import argparse
@@ -13,53 +13,38 @@ from pathlib import Path
 from string import Template
 
 if __package__:
+    from .check_scope import select
     from .release_files import version
 else:
+    from check_scope import select
     from release_files import version
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs"
-RUN = DOC / "measurements/experience"
-REPORT = DOC / f"River-Club-v{version()}.html"
-CHECKS = DOC / "measurements" / f"checks-v{version()}.json"
+RUN = ROOT / ".review"
+REPORT = RUN / f"River-Club-v{version()}.html"
 SCENES = [
+    ("river-1280", "河牌行动", "同一牌桌中的淘汰、弃牌和公共牌悬停。"),
+    ("main-menu", "主菜单", "比赛、存档、玩家档案与设置的入口。"),
+    ("current-加载存档", "加载存档", "存档列表支持直接载入、重命名与删除。"),
     (
-        "river-1280",
-        "河牌行动",
-        "两手真实规则对局。Ivy 上一手出局，Ace 与 Moss 本手弃牌。悬停黑桃 Q 可放大牌面。",
+        "settings-game",
+        "游戏设置",
+        "每场开始才确定随机难度与风格，大模型席位须单独指定。",
     ),
-    (
-        "stress-8-1280",
-        "八人牌桌",
-        "1280 × 720 · 长金额、三池、加注面板和四色牌。为检查排版而构造的拥挤局面。",
-    ),
-    ("royal-8-1280", "七个底池", "八人平分主池和六个边池，每个池都保留筹码和数字。"),
-    ("main-menu", "主菜单", "本地新游戏、存档、玩家档案和游戏设置。"),
-    (
-        "deck-classic",
-        "经典红黑",
-        "52 张牌共用一套原创点数字形。注意双字符 10、镜像角标和 12 幅人物。",
-    ),
-    ("deck-four", "四色牌", "同一副牌切换为深蓝黑桃、红心、深绿梅花与橙色方块。"),
-    ("settings-game", "游戏设置", "每场开始才确定随机的难度和风格，AI 须显式选择。"),
-    ("flop-equity", "提前摊牌", "权益只使用此刻已公开的牌和可参与的底池。"),
-    (
-        "royal-celebration",
-        "多池派奖",
-        "刻意构造的皇家同花顺公牌，八人分配七个底池，检验多次平分。",
-    ),
-    ("career1280", "生涯总览", "测试库中的累计结果，不含任何真实玩家数据。"),
-    (
-        "heatmap1280",
-        "起手牌",
-        "四种视图保持选中同一手牌。图中 JJ 共参与 4 手，其中 1 手净盈利，每手牌胜率为 25%。",
-    ),
+    ("stress-8-1280", "八人牌桌", "在有限空间内检查长金额、三个底池和加注面板。"),
+    ("royal-8-1280", "七个底池", "八人平分主池和六个边池。"),
+    ("flop-equity", "提前摊牌", "权益计算只使用当时已公开的牌和可参与的底池。"),
+    ("deck-classic", "经典红黑", "数字牌、角标和镜像人物牌。"),
+    ("deck-four", "四色牌", "黑桃、红心、梅花与方块各有独立颜色。"),
+    ("career1280", "生涯总览", "档案中的数据来自合成牌局。"),
+    ("heatmap1280", "起手牌", "胜率按整手净盈利次数除以实际参与手数计算。"),
     (
         "omniscient1280",
         "收藏复盘",
-        "主动选择全知视角后能看到已发底牌。策略参考仍只用玩家在当时已知的信息。",
+        "全知视角显示已发底牌，策略参考只使用玩家当时已知的信息。",
     ),
-    ("fast-final", "最终排名", "玩家出局后切换快速结算。最后一手也可以单独收藏。"),
+    ("fast-final", "最终排名", "玩家出局后快速结算，最后一手也可以收藏。"),
 ]
 
 
@@ -122,7 +107,8 @@ def render(path, part):
 
 def screenshot(path):
     raw = path.read_bytes()
-    assert raw.startswith(b"\x89PNG")
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError(f"Invalid screenshot: {path.name}")
     return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
 
 
@@ -144,9 +130,9 @@ def gallery(qa):
 def forest(arena):
     # One scale and zero line for all paired mean-rank differences.
     labels = [
-        "新旧同桌 · 2 人",
-        "新旧同桌 · 6 人",
-        "新旧同桌 · 8 人",
+        "v2 与 v1 同桌 · 2 人",
+        "v2 与 v1 同桌 · 6 人",
+        "v2 与 v1 同桌 · 8 人",
         "随机合法",
         "被动跟注",
         "极紧",
@@ -183,15 +169,50 @@ def forest(arena):
     return "\n".join(rows)
 
 
+def interaction_rows(probe):
+    labels = {
+        "settings": "设置分页",
+        "profile": "档案分页",
+        "toggle": "效果开关",
+        "select": "下拉选择",
+        "slider": "音量滑块",
+        "list": "存档悬停",
+    }
+    rows = []
+    for key, label in labels.items():
+        timing = probe["median_p95"][key]
+        cells = []
+        for field in ("queue", "dom", "frame", "settled", "ack"):
+            value = "—"
+            if field in timing:
+                median, p95 = timing[field]
+                value = f"{median:.2f} / {p95:.2f}"
+            cells.append(f"<td>{value}</td>")
+        rows.append(f'<tr><th scope="row">{label}</th>{"".join(cells)}</tr>')
+    return "\n".join(rows)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf8"))
+
+
 def build(qa, output):
-    reports = ROOT / "training/reports"
-    arena = json.loads((reports / "arena.json").read_text(encoding="utf-8"))
-    runs = json.loads((RUN / "edge-runs.json").read_text(encoding="utf-8"))
-    perf = runs["runs"][runs["representative"]]
-    stability = json.loads((RUN / "endurance.json").read_text(encoding="utf-8"))
-    test = json.loads(CHECKS.read_text(encoding="utf-8"))
-    if test["version"] != version():
-        raise ValueError("Verification results are for a different game version")
+    test = read(qa.parent / "checks.json")
+    expected = select([], "L4")
+    if (
+        test.get("version") != version()
+        or test.get("level") != expected.level
+        or not test.get("audit")
+        or set(test.get("suites_passed", [])) != set(expected.suites)
+    ):
+        raise ValueError(
+            "Run scripts/check_project.py --level L4 for this version first"
+        )
+    rules = read(qa.parent / "audit.json")["rules"]
+    arena = read(ROOT / "training/reports/arena.json")
+    perf = read(qa / "bench.json")
+    probe = read(qa / "current.json")
+    last = read(qa / "endurance.json")["observations"][-1]
     tabs, figures = gallery(qa)
     tpl = Template(
         Path(__file__).with_name("release_report.html").read_text(encoding="utf8")
@@ -199,17 +220,26 @@ def build(qa, output):
     output.write_text(
         tpl.substitute(
             version=version(),
-            tests=test["pytest"]["v2"],
-            games=f"{arena['games']:,}",
+            tests=f"{test['pytest']['v2']:d}",
+            legacy=f"{test['pytest']['v1']:d}",
+            suites=len(test["suites_passed"]),
+            duration=f"{test['seconds'] / 60:.1f}",
+            games=f"{arena['games']:,d}",
+            seeds=f"{arena['seeds']:d}",
+            tournaments=f"{rules['tournament']:,d}",
+            snapshots=f"{rules['snapshot']:,d}",
             fps=f"{perf['complex']['fps']:.2f}",
-            hands=stability["observations"][-1]["hands"],
-            seeds=arena["seeds"],
-            audit=render(DOC / "代码审查.md", "audit"),
-            prototypes=screenshot(RUN / "prototypes.png"),
-            experience=render(DOC / "体验优化.md", "experience"),
-            release_checks=render(DOC / f"验收-v{version()}.md", "release"),
-            sections=render(DOC / "验收记录.md", "check"),
-            strategy=render(ROOT / "STRATEGY.md", "strategy"),
+            width=f"{perf['size'][0]:d}",
+            height=f"{perf['size'][1]:d}",
+            hands=f"{last['hands']:d}",
+            minutes=f"{last['seconds'] / 60:.1f}",
+            samples=f"{probe['samples']:d}",
+            writes=f"{probe['drag_writes']:d}",
+            edge=escape(probe["browser"]),
+            interactions=interaction_rows(probe),
+            architecture=render(DOC / "架构与兼容.md", "system"),
+            stats=render(DOC / "统计口径.md", "stats"),
+            strategy=render(DOC / "STRATEGY.md", "strategy"),
             media=render(DOC / "资源.md", "assets"),
             tabs=tabs,
             figures=figures,
@@ -226,9 +256,15 @@ if __name__ == "__main__":
         "qa",
         type=Path,
         nargs="?",
-        default=ROOT / ".review/qa",
-        help="directory containing Edge QA screenshots",
+        default=RUN / "qa",
+        help="QA directory next to checks.json and audit.json",
     )
     ap.add_argument("--output", type=Path, default=REPORT)
     args = ap.parse_args()
-    build(args.qa, args.output)
+    try:
+        build(args.qa, args.output)
+    except FileNotFoundError as exc:
+        ap.error(
+            f"Missing input {exc.filename}. Run scripts/check_project.py --level L4 first."
+        )
+    print("Offline report", args.output)

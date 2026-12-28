@@ -196,7 +196,7 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
   return (
     <main className="reviewer">
       <div className="review-head">
-        <button onClick={close}>
+        <button autoFocus onClick={close}>
           <ChevronLeft />
           历史对局
         </button>

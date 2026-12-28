@@ -132,7 +132,7 @@ def run():
         page.get_by_text("已保存当前牌局").wait_for()
         leave()
         click("加载存档")
-        page.locator(".saves button").first.click()
+        page.get_by_role("button", name="载入", exact=True).first.click()
         page.locator(".result").wait_for()
         sound(9800, 0.23)
         assert not page.locator(".rail>*").count()

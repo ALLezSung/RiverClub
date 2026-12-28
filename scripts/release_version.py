@@ -7,7 +7,7 @@ from pathlib import Path
 from scripts.release_files import ROOT, TARGETS, read_version, required, version
 
 REPOSITORY = "ALLezSung/RiverClub"
-SCREENSHOT = "docs/screenshots/river-1920.png"
+SCREENSHOTS = ("docs/screenshots/river-1920.png", "docs/screenshots/saves.png")
 
 
 def sync(root: Path = ROOT):
@@ -43,15 +43,11 @@ def check(root: Path = ROOT):
 
     for key, title in (
         ("README.md", f"# River Club · 霓虹德州 {tag}"),
-        ("docs/发行.md", f"# River Club {tag} 发行指南"),
+        ("docs/发行.md", "# 发行指南"),
         ("docs/玩家说明.txt", f"River Club {current}  ·  霓虹德州"),
-        (f"docs/验收-{tag}.md", f"# River Club {tag} 发布验收"),
     ):
         if doc(key).splitlines()[0] != title:
             raise ValueError(f"Version mismatch in {key}")
-    evidence = json.loads(doc(f"docs/measurements/checks-{tag}.json"))
-    if evidence.get("version") != current:
-        raise ValueError(f"Version mismatch in the {tag} acceptance results")
     if f"## {tag}\n" not in doc("CHANGELOG.md"):
         raise ValueError(f"Missing changelog for {tag}")
     for key in ("README.md", "docs/RELEASE.md"):
@@ -60,10 +56,12 @@ def check(root: Path = ROOT):
             url = f"{base}/releases/download/{tag}/{name}"
             if f"]({url})" not in text:
                 raise ValueError(f"Missing download link in {key}: {name}")
-    screenshot = f"https://raw.githubusercontent.com/{REPOSITORY}/{tag}/{SCREENSHOT}"
-    if f"]({screenshot})" not in doc("docs/RELEASE.md"):
-        raise ValueError(f"Missing release screenshot for {tag}")
-    # The screenshot lives in Git only. Code archives link to the tagged image.
+    for path in SCREENSHOTS:
+        screenshot = f"https://raw.githubusercontent.com/{REPOSITORY}/{tag}/{path}"
+        if f"]({screenshot})" not in doc("docs/RELEASE.md") or f"]({path})" not in doc(
+            "README.md"
+        ):
+            raise ValueError(f"Missing release screenshot for {tag}: {path}")
     return tag
 
 

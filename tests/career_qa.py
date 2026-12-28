@@ -131,7 +131,7 @@ def check_split_result(page, journal):
         result = Result.from_game(game)
         assert result.net == (0, 200, -100)[i]
         journal.record(f"split{i}", "", result)
-    page.get_by_text("玩家档案", exact=True).click()
+    page.get_by_role("button", name="玩家档案", exact=True).click()
     page.get_by_role("tab", name="起手牌").click()
     page.get_by_role("button", name="每手牌胜率").click()
     assert page.locator(".dealt").count() == 1

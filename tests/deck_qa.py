@@ -1,11 +1,12 @@
 """Pixel and geometry checks on the same textures used at the table."""
 
+import os
 import subprocess
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from .workspace import QA, temporary_directory
+from .workspace import QA, ROOT, temporary_directory
 
 CHECK = """ink=>{
  const {card,codes,pips,ranks}=Deck
@@ -40,14 +41,20 @@ CHECK = """ink=>{
 def run():
     with temporary_directory() as temp, sync_playwright() as p:
         js = Path(temp) / "deck.js"
+        esbuild = (
+            ROOT
+            / "frontend/node_modules/.bin"
+            / ("esbuild.cmd" if os.name == "nt" else "esbuild")
+        )
         subprocess.run(
             [
-                r"frontend\node_modules\@esbuild\win32-x64\esbuild.exe",
+                esbuild,
                 "frontend/src/table/deck.ts",
                 "--bundle",
                 "--global-name=Deck",
                 "--outfile=" + str(js),
             ],
+            cwd=ROOT,
             check=True,
         )
         browser = p.chromium.launch(channel="msedge", headless=True)

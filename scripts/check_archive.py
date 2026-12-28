@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from scripts.release_files import ROOT, safe_name, source
-from scripts.release_version import SCREENSHOT
+from scripts.release_version import SCREENSHOTS
 
 PREFIX = "River-Club/"
 TEXT = {
@@ -112,7 +112,7 @@ def main():
     )
     args = parser.parse_args()
     expected = source()
-    if not args.verify and not (ROOT / SCREENSHOT).is_file():
+    if not args.verify and not all((ROOT / name).is_file() for name in SCREENSHOTS):
         raise ValueError("The release screenshot must be available in the Git checkout")
     for path in args.verify or build(ROOT, args.ref, args.output):
         verify(path, expected)

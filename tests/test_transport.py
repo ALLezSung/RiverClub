@@ -26,13 +26,17 @@ def test_latest_save_list_is_fresh_even_on_equal_timestamps(tmp_path, monkeypatc
             assert (await client.get("/api/saves")).json() == []
             saved = []
             with monkeypatch.context() as patch:
-                patch.setattr("backend.poker.storage.time.time", lambda: 42)
+                patch.setattr("backend.poker.storage.saves.time.time", lambda: 42)
                 for game in games:
                     saved.append(db.save(game, False))
             rows = (await client.get("/api/saves")).json()
             assert rows == (await client.get("/api/menu")).json()["saves"]
             assert [v["id"] for v in rows] == saved[::-1]
-            assert all(set(v) == {"id", "stamp", "title"} for v in rows)
+            assert all(
+                set(v) == {"id", "stamp", "title", "summary", "custom", "revision"}
+                for v in rows
+            )
+            assert all(v["title"] == v["summary"] and not v["custom"] for v in rows)
             assert len(db.load(rows[0]["id"])[0].seats) == 6
             foreign = await client.get(
                 "/api/saves", headers={"origin": "https://example.org"}

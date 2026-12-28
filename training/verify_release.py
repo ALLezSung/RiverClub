@@ -417,8 +417,8 @@ def main():
         "enabled version",
     )
     check(
-        (ROOT / "STRATEGY.md").read_text(encoding="utf8") == generate(),
-        "outdated STRATEGY.md",
+        (ROOT / "docs/STRATEGY.md").read_text(encoding="utf8") == generate(),
+        "outdated docs/STRATEGY.md",
     )
     print("A-D, sampling budget, intervals, resource limits and policy selection OK")
 

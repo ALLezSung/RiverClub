@@ -53,7 +53,7 @@ def exercise(page, session, url):
 
         page.route("**/api/saves", delayed_saves, times=1)
         click("加载存档")
-        first = page.locator(".saves button").first
+        first = page.get_by_role("button", name="载入", exact=True).first
         assert f"{n} 人桌" in first.inner_text()
         first.click()
         page.wait_for_selector(".scene canvas")

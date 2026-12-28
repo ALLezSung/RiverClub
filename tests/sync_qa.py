@@ -251,9 +251,10 @@ def effect_race(a, b, session):
 
 def pending_save(a, b, session):
     session.delay = lambda: 0
-    count = len(session.store.saves())
+    initial = session.store.saves()
+    count = len(initial)
     click(a, "加载存档")
-    a.locator(".saves button").first.click()
+    click(a, "载入")
     a.wait_for_selector(".scene canvas")
     assert session.entered.wait(2)
     try:
@@ -268,10 +269,13 @@ def pending_save(a, b, session):
     b.wait_for_selector(".moves")
     a.wait_for_function("!document.querySelector('.hud button:disabled')")
     assert a.locator("article.settings").is_visible()
-    assert session.calls == 1 and len(session.store.saves()) == count + 1
+    updated = session.store.saves()
+    assert session.calls == 1 and len(updated) == count
+    assert updated[0]["id"] == initial[0]["id"]
+    assert updated[0]["stamp"] > initial[0]["stamp"]
     assert len(session.game.events) == 3 and session.game.events[-1][2] == "Call"
     assert session.game.actor == 0
-    saved, _ = session.store.load(session.store.saves()[0]["id"])
+    saved, _ = session.store.load(updated[0]["id"])
     assert saved.events == session.game.events
     assert a.evaluate("syncQA.commands.filter(x => x === 'save').length") == 1
     a.locator(".settings h2 button").click()
