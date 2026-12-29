@@ -5,7 +5,7 @@
 
 **一张霓虹牌桌，一场离线德州扑克淘汰赛。** 和 1–7 位电脑对手同桌，在像素夜色中追到河牌。比赛进度自动保存，关键手牌可以收藏，赛后逐步回看。
 
-[下载最新版](https://github.com/ALLezSung/RiverClub/releases/latest) · [开始游戏](#开始游戏) · [从源码运行](#从源码运行) · [更新记录](docs/CHANGELOG.md)
+[下载最新版](https://github.com/ALLezSung/RiverClub/releases/latest) · [开始游戏](#开始游戏) · [存档与升级](#存档与升级) · [更新记录](docs/CHANGELOG.md)
 
 ![八人桌河牌圈，手牌、底池与下注区](docs/screenshots/river-1920.png)
 
@@ -59,18 +59,9 @@ macOS 请用系统归档实用工具解压。发行包尚未使用 Apple Develop
 
 Windows 密钥由当前用户账户保护，macOS 只在本次运行期间保留。普通电脑对手与复盘无需模型服务。游戏只供本机单人娱乐，筹码没有现金价值。
 
-## 从源码运行
+## 反馈与贡献
 
-建议克隆仓库，或下载上方经过独立构建验证的开发者源码包。使用 Python 3.14、Node.js 和 npm，在已激活的空虚拟环境中运行以下命令。
-
-```sh
-python -m pip install -r requirements-dev.txt -c requirements-runtime.lock
-npm --prefix frontend ci --ignore-scripts
-npm --prefix frontend run build
-python -B -m scripts.launch
-```
-
-[开发与贡献](docs/CONTRIBUTING.md) · [架构、接口和数据](docs/架构与兼容.md) · [构建与发布](docs/发行.md) · [资源制作](docs/资源.md)
+遇到问题或有新想法，欢迎到 [Issues](https://github.com/ALLezSung/RiverClub/issues) 讨论。请附游戏版本、操作系统和复现步骤，勿上传真实存档或密钥。想从源码运行或参与开发，请看[贡献指南](docs/CONTRIBUTING.md)。
 
 ## 许可与资源
 

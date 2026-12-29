@@ -42,4 +42,4 @@ River Club 是一款原创像素风单机德州扑克游戏。开一桌 2–8 �
 - Windows PowerShell　`Get-FileHash -Algorithm SHA256 .\River-Club-v0.2.3-Windows-x64.zip`
 - macOS 终端　`shasum -a 256 River-Club-v0.2.3-macOS-arm64.zip`
 
-开发者请优先使用[独立构建验证过的源码包](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-source.zip)，参阅[贡献指南](https://github.com/ALLezSung/RiverClub/blob/v0.2.3/docs/CONTRIBUTING.md)。GitHub 自动生成的 Source code 也包含运行所需素材。重制音乐需要另行克隆仓库获取母带。
+想自己构建游戏，可下载[经过独立构建验证的源码包](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-source.zip)，按[贡献指南](https://github.com/ALLezSung/RiverClub/blob/v0.2.3/docs/CONTRIBUTING.md)运行。
