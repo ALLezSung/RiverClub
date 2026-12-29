@@ -8,7 +8,7 @@ import {
   request,
 } from "../types";
 import { Dialog } from "./Dialog";
-import { PreferencesTab, saveFrequency } from "./Preferences";
+import { PreferencesTab } from "./Preferences";
 import { Settings } from "./Settings";
 
 const initial: Setting = {
@@ -78,7 +78,6 @@ export function SettingsDialog({
 // Only opening a new tournament requests model metadata. Commit the selected
 // preferences and start with the same version-checked command.
 export function NewGameDialog({
-  prefs,
   savePending,
   play,
   pending,
@@ -87,7 +86,6 @@ export function NewGameDialog({
   notify,
   fail,
 }: Feedback & {
-  prefs: Effects;
   savePending: boolean;
   play: PlayFn;
   pending: boolean;
@@ -150,7 +148,7 @@ export function NewGameDialog({
               profiles={server.profiles}
             />
             <div className="buttons">
-              <small role="status">{saveFrequency(prefs, savePending)}</small>
+              {savePending && <small role="status">正在同步存档设置…</small>}
               <button onClick={() => edit(initial)}>恢复默认</button>
               <button
                 className="gold"

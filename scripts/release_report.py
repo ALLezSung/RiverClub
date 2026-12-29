@@ -6,6 +6,7 @@ evaluation are embedded. Nothing is read from the player database.
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 from html import escape
@@ -207,16 +208,25 @@ def build(qa, output):
         test.get("version") != version()
         or test.get("level") != expected.level
         or not test.get("audit")
-        or set(test.get("suites_passed", [])) != set(expected.suites)
+        or sorted(test.get("suites_passed", [])) != sorted(expected.suites)
+        or test.get("stability") not in ("short", "targeted")
     ):
         raise ValueError(
             "Run scripts/check_project.py --level L4 for this version first"
         )
+    data = (qa / "endurance.json").read_bytes()
+    endurance = json.loads(data)
+    if (
+        hashlib.sha256(data).hexdigest() != test.get("endurance_sha256")
+        or endurance.get("profile") != test["stability"]
+        or endurance.get("passed") is not True
+    ):
+        raise ValueError("Missing or mismatched stability evidence for --level L4")
     rules = read(qa.parent / "audit.json")["rules"]
     arena = read(ROOT / "training/reports/arena.json")
     perf = read(qa / "bench.json")
     probe = read(qa / "current.json")
-    last = read(qa / "endurance.json")["observations"][-1]
+    last = endurance["observations"][-1]
     tabs, figures = gallery(qa)
     tpl = Template(
         Path(__file__).with_name("release_report.html").read_text(encoding="utf8")
@@ -228,6 +238,8 @@ def build(qa, output):
             legacy=f"{test['pytest']['v1']:d}",
             suites=len(test["suites_passed"]),
             duration=f"{test['seconds'] / 60:.1f}",
+            timing="并行检查中最长一组" if test.get("commit") else "完整检查",
+            cycles=last["cycles"],
             games=f"{arena['games']:,d}",
             seeds=f"{arena['seeds']:d}",
             tournaments=f"{rules['tournament']:,d}",

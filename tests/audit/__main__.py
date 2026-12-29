@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from . import policy, ranks, rules, stats
@@ -14,16 +15,19 @@ def run():
         raise RuntimeError("Run these checks without -O")
     temp = ROOT / ".review"
     temp.mkdir(exist_ok=True)
-    result = {}
-    for name, check in [
-        ("rules", rules.audit),
-        ("ranks", ranks.audit),
-        ("policy", policy.audit),
-        ("tables", policy.check_tables),
-        ("stats", lambda: stats.audit(temp)),
-    ]:
-        result[name] = check()
-        print(name, result[name], flush=True)
+    # The independent rules ledger takes about as long as the other four
+    # checks together. Keep all seeds and assertions, and only one DB writer.
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        checks = {
+            "rules": pool.submit(rules.audit),
+            "ranks": pool.submit(ranks.audit),
+            "policy": pool.submit(policy.audit),
+            "tables": pool.submit(policy.check_tables),
+            "stats": pool.submit(stats.audit, temp),
+        }
+        result = {name: task.result() for name, task in checks.items()}
+    for name, report in result.items():
+        print(name, report, flush=True)
     reference = json.loads(
         (ROOT / "training/reports/training.json").read_text(encoding="utf8")
     )

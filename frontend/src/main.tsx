@@ -307,7 +307,7 @@ function App() {
           {!g && panel === "new" && (
             <NewGameDialog
               close={dismiss}
-              {...{ prefs, savePending, play, pending, busy, fail, notify }}
+              {...{ savePending, play, pending, busy, fail, notify }}
             />
           )}
           {panel === "settings" && (

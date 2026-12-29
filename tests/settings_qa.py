@@ -163,7 +163,9 @@ def run():
         page.get_by_role("alert").wait_for()
         assert not page.get_by_role("button", name="开始游戏").count()
         click("重试")
-        page.get_by_text("每 5 手自动保存").wait_for()
+        page.locator(".new-game .gold:enabled").wait_for()
+        assert "自动保存" not in page.locator(".new-game").inner_text()
+        assert session.autosave and session.store.effects()["save_interval"] == 5
         assert page.get_by_label("参与人数").input_value() == "6"
         assert session.game is None
         page.get_by_label("参与人数").select_option("8")

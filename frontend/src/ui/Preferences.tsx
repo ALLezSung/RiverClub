@@ -134,13 +134,6 @@ function Toggle({
     </label>
   );
 }
-export function saveFrequency(p: Effects, pending: boolean) {
-  if (pending) return "正在同步存档设置…";
-  if (!p.autosave) return "自动保存已关闭";
-  return p.save_interval === 1
-    ? "每手自动保存"
-    : `每 ${p.save_interval} 手自动保存`;
-}
 
 export function PreferencesTab({
   tab,

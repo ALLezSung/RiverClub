@@ -225,6 +225,7 @@
     "tests/test_checks.py",
     "tests/test_commit.py",
     "tests/test_edge_regressions.py",
+    "tests/test_endurance.py",
     "tests/test_engine.py",
     "tests/test_integration.py",
     "tests/test_media.py",

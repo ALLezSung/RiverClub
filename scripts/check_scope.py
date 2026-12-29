@@ -140,8 +140,7 @@ def impact(path):
     for module, (_, suites) in MODULES.items():
         if path in {f"tests/{suite}.py" for suite in suites.split()}:
             return "L2", (module,)
-    # Rules, policy, accounting, runtime libraries, evaluation data and anything
-    # unrecognised get independent calculations and long-running tests.
+    # Keep independent calculations for rules, policy, accounting and unknowns.
     return "L4", ()
 
 
@@ -172,3 +171,81 @@ def select(paths, level="auto", module=None, *, browser=False, audit=False):
         ("v2", "v1") if level == "L4" or browser or audit else ("v2",),
         level == "L4" or audit,
     )
+
+
+def stability(paths, level="auto", module=None):
+    """Resource lifetime is a separate risk from rules and data integrity."""
+    if level == "L1":
+        return None
+    if module:
+        return "targeted" if module in ("media", "table", "career") else "short"
+    if paths is None or level == "L4":
+        return "targeted"
+    profile = "short" if level in ("L2", "L3") else None
+    for path in paths:
+        if (
+            path.endswith((".css", ".svg", ".png", ".webp", ".ico"))
+            or impact(path)[0] == "L1"
+            or path
+            in (
+                "frontend/src/ui/IconButton.tsx",
+                "frontend/src/ui/Standings.tsx",
+                "frontend/src/ui/Settings.tsx",
+                "frontend/src/ui/SettingsDialog.tsx",
+                "frontend/src/table/SeatInfo.tsx",
+                "frontend/src/table/art.ts",
+                "frontend/src/table/chipArt.ts",
+                "frontend/src/table/courts.ts",
+            )
+        ):
+            continue
+        if path.startswith("frontend/src/media/") or path in (
+            "frontend/src/main.tsx",
+            "frontend/src/useSession.ts",
+            "frontend/src/table/Scene.tsx",
+            "frontend/src/table/Surface.tsx",
+            "frontend/src/table/Chips.tsx",
+            "frontend/src/table/deck.ts",
+            "frontend/src/career/Replay.tsx",
+            "backend/poker/engine/replay.py",
+            "backend/poker/analysis/review.py",
+            "backend/poker/api.py",
+            "backend/poker/session/__init__.py",
+            "backend/poker/session/decisions.py",
+            "backend/poker/session/delivery.py",
+            "tests/edge.py",
+            "tests/endurance_qa.py",
+            "tests/replay_sync_qa.py",
+        ):
+            return "targeted"
+        if path.startswith(("backend/", "frontend/", "training/", "assets/")):
+            profile = "short"
+        elif impact(path)[0] == "L4":
+            return "targeted"
+    return profile
+
+
+def jobs(plan, profile):
+    """Partition the same suites once, with no shared browser or output folder."""
+    suites = [s for s in plan.suites if s != "endurance_qa"]
+    if profile:
+        suites.append("endurance_qa")
+    groups = {"core": []}
+    # Small changes pay for only one runner. The full layout sweep alone takes
+    # about 100 s, so keep it apart from broad menu/session regressions.
+    split = len(suites) > 12 and "visual_qa" in suites
+    measure = (
+        plan.audit or profile == "targeted" or len(suites) > 10 or "visual_qa" in suites
+    )
+    table = MODULES["table"][1].split()
+    for suite in suites:
+        if suite in MEASUREMENTS and measure:
+            job = "measure"
+        elif split and suite in table:
+            job = "table"
+        elif plan.audit:
+            job = "play"
+        else:
+            job = "core"
+        groups.setdefault(job, []).append(suite)
+    return {name: tuple(group) for name, group in groups.items()}

@@ -25,6 +25,7 @@ python -B -m scripts.launch --dev
 ```sh
 python -B scripts/check_project.py --plan
 python -B scripts/check_project.py
+python -B scripts/check_project.py --base HEAD --plan
 python -B scripts/check_project.py --module saves
 python -B scripts/check_project.py --level L3
 ```
@@ -34,11 +35,33 @@ python -B scripts/check_project.py --level L3
 | L1 | 文档和小改动 | 版本与链接、Ruff、Prettier、TypeScript 和快速测试 |
 | L2 | 界面或模块 | 生产构建、相关单元测试及真实浏览器场景 |
 | L3 | 存储、共享接口或发布 | 默认策略全部单测、策略证据、源码包、关键场景和受影响模块 |
-| L4 | 核心规则、策略、统计或影响不明 | 加测旧策略、完整浏览器回归、独立审计、性能和 30 分钟稳定性 |
+| L4 | 核心规则、策略、统计或影响不明 | 加测旧策略、完整浏览器回归、独立审计和性能。稳定性按下表选取 |
 
-显式 `--level L1` 至 `--level L4` 用于本机核对。`--module` 可选 `saves`、`settings`、`career`、`table`、`media`、`session`。修改共享接口时用自动选择，避免漏测其他模块。完整检查也可在 [Actions](https://github.com/ALLezSung/RiverClub/actions/workflows/checks.yml) 手动触发。各平台原生启动由[正式发行流程](发行.md)负责。
+试玩期间，如果前一次提交已经通过检查，可以用 `--base HEAD` 只验证本轮暂存、未暂存及新增文件。查看计划后去掉 `--plan` 执行。单模块可选 `saves`、`settings`、`career`、`table`、`media`、`session`。修改共享接口或准备提交时回到默认基线。PR 始终核对目标分支和待合并的完整差异。
 
-本机结果见 `.review/checks.json`，合成截图及浏览器测量见 `.review/qa/`。`python -B -m tests.interaction_qa` 在生产构建上测事件到 DOM、双帧渲染机会、控件动画结束和服务器回执，记录中位数和 P95。应使用相同机器、浏览器、分辨率与样本数串行比较。手动 L4 的合成数据制品 `River-Club-L4` 保留 7 天，下载后解压到同一提交的 `.review/`。完整检查通过后可用 `python -B -m scripts.release_report` 生成本地离线报告，再运行 `python -B -m tests.report_qa`。
+## 稳定性与耗时
+
+功能覆盖和资源风险分开判断，混合改动取较高风险。默认本机按差异做功能验证，计划中的 `PR only` 表示由 PR 自动执行一次稳定性检查。本机记录不能跳过 CI。离线排查可加 `--stability` 复现对应档位。显式 `--level L4` 或自动选择时缺少可靠 Git 基线，均在本机完成含专项稳定性的完整检查。
+
+| 改动 | 稳定性 | 正常停止条件 |
+| --- | --- | --- |
+| 文案、像素图案、CSS、设置面板、详情按钮、发行文档 | 关闭 | 仍执行对应级别的单测、构建和界面检查 |
+| 存档、下注、常规玩法等功能 | `short` | 7 轮，每轮 1 手并进入收藏复盘 |
+| 渲染器、复盘、音频、计时器、连接与任务生命周期、未知风险 | `targeted` | 14 轮，每轮 2 手，另测复盘回退、首尾跳转和切回个人视角 |
+
+每 7 轮遍历 2–8 人桌。在同一标签页返回主菜单后回收两次再采样。逐轮检查音频、动画帧、计时器、残留牌桌、连接、待保存请求、会话任务和浏览器错误。结束时核对生涯和收藏行数。保留堆内存 6 MiB、监听器 16 个、活动纹理 4 个和 WebGL 画布 2 个的增长上限，分别与第 2、7 轮对比。
+
+同时比较最近 7 轮中首尾各 3 个样本的资源数量中位数。堆内存取最后 5 个样本的逐轮增量中位数，首次判断的预热线为 0.12 MiB/轮，第 14、21 轮为 0.06 MiB/轮。资源数量上升或堆增量达到阈值时再跑 7 轮，第 21 轮仍异常则失败。硬上限超标直接失败。超时或缺少样本不能算通过。
+
+参数来自 Edge 159 的合成牌局。普通检查约 55 秒，专项约 181 秒。正常首轮座位遍历的堆增量均值为 0.21 MiB/轮，末段中位数为 0.075，第二次遍历降至 0.04。每轮故意保留约 128 KiB 时，三次判断分别为 0.195、0.165 和 0.135，最终虽只增长 3.56 MiB，仍能拦截。时间用于估算成本，不能替代轮次。排查更晚出现的问题时，可在本地生产构建上单独运行 `python -B -m tests.endurance_qa --seconds 1800 --hands 3`。Actions 不运行定时长测。
+
+## CI 和报告
+
+[只读检查](../.github/workflows/checks.yml)先核对 Git 归档和差异，再按需分配基础检查、牌桌、其他游戏场景和测量。每项测试只分配一次。独立审计用两个进程保留全部种子和断言。每个 Actions 作业限时最多 10 分钟，排队时间另计。计划失败、任一分组失败、跳过或超时都会阻止必需的 `checks` 通过。
+
+本机结果见 `.review/checks.json`，合成截图及浏览器测量见 `.review/qa/`。本仓库内含稳定性检查的 L4 PR 和 [手动 L4](https://github.com/ALLezSung/RiverClub/actions/workflows/checks.yml) 会核对各组的提交、应用版本、前端构建及用例清单，生成 `River-Club-L4` 离线报告，保留 7 天。可直接打开其中的 HTML。重新生成时将制品解压到同一提交的 `.review/`，运行 `python -B -m scripts.release_report` 和 `python -B -m tests.report_qa`。报告会核对本次稳定性记录的 SHA-256 和通过标记。
+
+`python -B -m tests.interaction_qa` 在生产构建上测事件到 DOM、双帧渲染机会、控件动画结束和服务器回执，记录中位数和 P95。请使用相同机器、浏览器、分辨率与样本数串行比较。各平台原生启动由[正式发行流程](发行.md)负责。
 
 ## 提交 Pull Request
 

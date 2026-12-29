@@ -323,7 +323,9 @@ def queued_autosave(a, b, session):
     start = a.get_by_role("button", name="开始游戏")
     assert start.is_disabled() and not session.autosave
     release(a)
-    a.get_by_text("每手自动保存", exact=True).wait_for()
+    a.locator(".new-game .gold:enabled").wait_for()
+    assert not a.locator(".new-game .buttons small").count()
+    assert "自动保存" not in a.locator(".new-game").inner_text()
     assert start.is_enabled() and session.autosave
     a.keyboard.press("Escape")
     menu(a, b)

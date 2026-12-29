@@ -7,7 +7,7 @@ from zipfile import ZIP_STORED, ZipFile
 
 import pytest
 
-from scripts import ci_release, verify_portable
+from scripts import check_project, ci_release, release_files, verify_portable
 from scripts.package_release import MANIFEST, PREFIX, VERSION, archive
 from scripts.release_files import ROOT, TARGETS
 
@@ -30,6 +30,22 @@ def test_recompression_preserves_source_but_changed_files_and_modes_fail(tmp_pat
     assert not ci_release.same_source(original, other)
     rebuild(change=b"changed")
     assert not ci_release.same_source(original, other)
+
+
+def test_native_l3_checks_the_extracted_tree_against_the_input_zip(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / f"{PREFIX}-source.zip"
+    copied = tmp_path / "script.py"
+    copied.write_bytes(b"expected")
+    files = {"VERSION": ROOT / "VERSION", "script.py": copied}
+    archive(files, path)
+    monkeypatch.setattr(verify_portable, "source", lambda: files)
+    monkeypatch.setattr(release_files, "source", lambda: files)
+    check_project.verify_source(path)
+    copied.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="content mismatch"):
+        check_project.verify_source(path)
 
 
 def test_ref_gate_keeps_branch_builds_private():
