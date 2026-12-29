@@ -5,7 +5,7 @@
 
 **一张霓虹牌桌，一场离线德州扑克淘汰赛。** 和 1–7 位电脑对手同桌，在手绘像素夜色中追到河牌。随时保存比赛，也可以收藏一手关键牌，赛后逐步回看。
 
-[下载最新版](https://github.com/ALLezSung/RiverClub/releases/latest) · [开始游戏](#开始游戏) · [从源码运行](#从源码运行) · [更新记录](CHANGELOG.md)
+[下载最新版](https://github.com/ALLezSung/RiverClub/releases/latest) · [开始游戏](#开始游戏) · [从源码运行](#从源码运行) · [更新记录](docs/CHANGELOG.md)
 
 ![八人桌河牌圈，手牌、底池与下注区](docs/screenshots/river-1920.png)
 
@@ -68,7 +68,7 @@ npm --prefix frontend run build
 python -B -m scripts.launch
 ```
 
-[开发与贡献](CONTRIBUTING.md) · [架构、接口和数据](docs/架构与兼容.md) · [构建与发布](docs/发行.md) · [资源制作](docs/资源.md)
+[开发与贡献](docs/CONTRIBUTING.md) · [架构、接口和数据](docs/架构与兼容.md) · [构建与发布](docs/发行.md) · [资源制作](docs/资源.md)
 
 ## 许可与资源
 

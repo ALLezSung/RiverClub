@@ -48,7 +48,7 @@ def check(root: Path = ROOT):
     ):
         if doc(key).splitlines()[0] != title:
             raise ValueError(f"Version mismatch in {key}")
-    if f"## {tag}\n" not in doc("CHANGELOG.md"):
+    if f"## {tag}\n" not in doc("docs/CHANGELOG.md"):
         raise ValueError(f"Missing changelog for {tag}")
     for key in ("README.md", "docs/RELEASE.md"):
         text = doc(key)
