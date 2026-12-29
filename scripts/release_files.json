@@ -279,8 +279,8 @@
   ],
   "documentation": [
     "AGENTS.md",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
+    "docs/CHANGELOG.md",
+    "docs/CONTRIBUTING.md",
     "README.md",
     "docs/RELEASE.md",
     "docs/STRATEGY.md",

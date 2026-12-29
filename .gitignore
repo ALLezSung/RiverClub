@@ -115,3 +115,8 @@ Desktop.ini
 *.pid
 /tmp/
 /logs/
+
+# Local agent settings and working notes
+/.codex/
+/plan.md
+/docs/plan.md

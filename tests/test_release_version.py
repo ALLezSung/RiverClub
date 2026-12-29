@@ -19,7 +19,7 @@ def mirrors(tmp_path):
         "frontend/package-lock.json",
         "docs/玩家说明.txt",
         "README.md",
-        "CHANGELOG.md",
+        "docs/CHANGELOG.md",
         "docs/RELEASE.md",
         "docs/发行.md",
     ):
@@ -63,15 +63,15 @@ def test_sync_does_not_bump_dependencies_or_history(mirrors):
     before.pop("")
     after.pop("")
     assert before and before == after
-    assert (mirrors / "CHANGELOG.md").read_bytes() == (
-        ROOT / "CHANGELOG.md"
+    assert (mirrors / "docs/CHANGELOG.md").read_bytes() == (
+        ROOT / "docs/CHANGELOG.md"
     ).read_bytes()
     with pytest.raises(ValueError, match="README"):
         check(mirrors)
 
 
 def test_wrong_changelog_version_fails(mirrors):
-    (mirrors / "CHANGELOG.md").write_text("## v1.2.3", encoding="utf8")
+    (mirrors / "docs/CHANGELOG.md").write_text("## v1.2.3", encoding="utf8")
     with pytest.raises(ValueError, match="changelog"):
         check(mirrors)
 
@@ -103,7 +103,7 @@ def test_public_document_links_and_source_boundaries():
             assert target.as_posix() in contents or any(
                 k.startswith(target.as_posix() + "/") for k in contents
             ), (name, url)
-    assert "AGENTS.md" in contents and "CONTRIBUTING.md" in contents
+    assert "AGENTS.md" in contents and "docs/CONTRIBUTING.md" in contents
     for key in contents:
         assert not key.startswith(
             (".archive/", ".backup/", ".review/", "assets/masters/", "data/")

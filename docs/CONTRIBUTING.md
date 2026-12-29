@@ -36,15 +36,15 @@ python -B scripts/check_project.py --level L3
 | L3 | 存储、共享接口或发布 | 默认策略全部单测、策略证据、源码包、关键场景和受影响模块 |
 | L4 | 核心规则、策略、统计或影响不明 | 加测旧策略、完整浏览器回归、独立审计、性能和 30 分钟稳定性 |
 
-显式 `--level L1` 至 `--level L4` 用于本机核对。`--module` 可选 `saves`、`settings`、`career`、`table`、`media`、`session`。修改共享接口时用自动选择，避免漏测其他模块。完整检查也可在 [Actions](https://github.com/ALLezSung/RiverClub/actions/workflows/checks.yml) 手动触发。各平台原生启动由[正式发行流程](docs/发行.md)负责。
+显式 `--level L1` 至 `--level L4` 用于本机核对。`--module` 可选 `saves`、`settings`、`career`、`table`、`media`、`session`。修改共享接口时用自动选择，避免漏测其他模块。完整检查也可在 [Actions](https://github.com/ALLezSung/RiverClub/actions/workflows/checks.yml) 手动触发。各平台原生启动由[正式发行流程](发行.md)负责。
 
 本机结果见 `.review/checks.json`，合成截图及浏览器测量见 `.review/qa/`。`python -B -m tests.interaction_qa` 在生产构建上测事件到 DOM、双帧渲染机会、控件动画结束和服务器回执，记录中位数和 P95。应使用相同机器、浏览器、分辨率与样本数串行比较。手动 L4 的合成数据制品 `River-Club-L4` 保留 7 天，下载后解压到同一提交的 `.review/`。完整检查通过后可用 `python -B -m scripts.release_report` 生成本地离线报告，再运行 `python -B -m tests.report_qa`。
 
 ## 提交 Pull Request
 
-提交代码前请确认有权按本项目的 [Apache-2.0](LICENSE) 许可贡献。引入外部素材或依赖时注明来源与许可，更新[资源记录](docs/资源.md)。
+提交代码前请确认有权按本项目的 [Apache-2.0](../LICENSE) 许可贡献。引入外部素材或依赖时注明来源与许可，更新[资源记录](资源.md)。
 
 1. 同步最新 `main`，从它建立独立的 `feat/…`、`fix/…` 或 `docs/…` 分支。不要直接在主分支开发。
-2. 先阅读[架构与兼容](docs/架构与兼容.md)。保持改动聚焦，修复缺陷时增加复现测试。新增或移动文件需同步 `scripts/release_files.json` 和相关归档测试。
-3. 复查 `git diff --check` 和 `git diff --cached`。使用 GitHub 设置中提供的 noreply 邮箱提交，推送分支并向 `main` 发起 PR。
+2. 先阅读[架构与兼容](架构与兼容.md)。保持改动聚焦，修复缺陷时增加复现测试。新增或移动文件需同步 `scripts/release_files.json` 和相关归档测试。
+3. 复查 `git diff --check` 和 `git diff --cached`。用 `git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT` 核对两者均使用 GitHub noreply 邮箱，再提交，推送分支并向 `main` 发起 PR。
 4. PR 写明动机、行为、测试及兼容风险。界面变化提供合成数据截图。关注只读 PR 检查，修复后追加提交。通过检查并完成审阅后优先 Squash Merge。不要重写已公开历史或移动发行标签。
