@@ -122,6 +122,9 @@ def run():
         settings()
         toggle("装饰性特效")
         assert not page.locator(".night-air,.confetti").count()
+        assert page.get_by_role("dialog").evaluate(
+            "el => getComputedStyle(el).animationName === 'none'"
+        )
         assert page.locator(".crt.shake").count()
         toggle("屏幕震动")
         assert not page.locator(".shake").count()

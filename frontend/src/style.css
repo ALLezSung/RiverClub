@@ -359,7 +359,8 @@ nav {
   --rise: 12px;
   animation: reveal 0.13s ease-out;
 }
-.app:not(.decor) .shade > :is(article, .vault) {
+/* A temporary reduction in table effects must not interrupt an open dialog. */
+.app:not(.decor, .limited) .shade > :is(article, .vault) {
   animation: none;
 }
 /* Retain the pixel hover and press states without moving the target. */
