@@ -110,7 +110,7 @@ def run():
                 assert buttons.nth((i + 1) % 2).get_attribute("aria-selected") == "true"
 
         open_dialog("游戏设置")
-        page.get_by_label("初始筹码").wait_for()
+        page.get_by_label("扑克牌配色").wait_for()
         tabs("settings")
         page.get_by_role("tab", name="效果").click()
         for i in range(n):

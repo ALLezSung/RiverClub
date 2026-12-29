@@ -28,12 +28,25 @@ export function useSession(
   }
   function accept(next: State, live = false) {
     const old = latest.current;
+    if (old && old.instance === next.instance && old.version === next.version) {
+      // A manual checkpoint does not advance the game. An earlier HTTP
+      // reply can only lack this information, never clear a committed save.
+      if (next.saved_current && !old.saved_current) {
+        latest.current = {
+          ...old,
+          saved_hand: next.saved_hand,
+          saved_current: true,
+        };
+        set(latest.current);
+      }
+      return;
+    }
     if (
       old &&
       (old.instance !== next.instance ? !live : old.revision >= next.revision)
     )
       return;
-    if (old && !sameTable(old, next)) {
+    if (old ? !sameTable(old, next) : next.game) {
       // The new table is already authoritative over the old HTTP request.
       release();
       onReplace();
@@ -95,13 +108,19 @@ export function useSession(
       // announce that the *current* game was saved.
       if (!latest.current || !sameTable(next, latest.current)) return false;
       if (op === "star") notify("已收藏到玩家档案 · 历史对局");
-      if (op === "save") notify("已保存当前牌局");
+      if (
+        op === "save" &&
+        next.version === latest.current.version &&
+        !latest.current.save_error
+      )
+        notify("已保存当前牌局");
       return true;
     } catch (e) {
       if (
         lock.current === token &&
         latest.current &&
-        sameTable(s, latest.current)
+        sameTable(s, latest.current) &&
+        (op !== "save" || s.version === latest.current.version)
       )
         fail(e);
       return false;
@@ -109,5 +128,5 @@ export function useSession(
       if (lock.current === token) release();
     }
   };
-  return { s, online, busy: pending || !online || !s, play };
+  return { s, online, pending, busy: pending || !online || !s, play };
 }

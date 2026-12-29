@@ -113,7 +113,10 @@ def build(target, workspace, output):
         npm, "--prefix", "frontend", "ci", "--ignore-scripts", "--no-audit", "--no-fund"
     )
     if windows:
-        run(dev, "-B", "scripts/check_project.py", "--level", "L3")
+        # Test the actual extracted payload, then independently rebuild it once
+        # alongside the player ZIP and compare both contents and mode bits.
+        l3 = ("scripts/check_project.py", "--level", "L3")
+        run(dev, "-B", *l3, "--source-zip", archive)
     else:
         run(npm, "--prefix", "frontend", "run", "build")
         run(

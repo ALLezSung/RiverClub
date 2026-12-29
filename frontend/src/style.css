@@ -269,8 +269,8 @@ footer {
 }
 @keyframes reveal {
   from {
-    opacity: 0;
-    translate: 0 25px;
+    opacity: var(--start-opacity, 0);
+    translate: 0 var(--rise, 25px);
   }
 }
 .subtitle {
@@ -341,28 +341,26 @@ nav {
 .gold svg {
   color: #48203a;
 }
+/* A static tint keeps moving cards and the skyline out of a full-screen
+   blur pass on every frame. Use the same entrance in the lobby and game. */
 .shade {
-  background: #080621ab;
+  background: #100b2bbb;
   z-index: 40;
   display: grid;
   place-items: center;
-  backdrop-filter: blur(5px);
   padding: 15px;
   position: fixed;
 }
-/* Tint the moving skyline once. A viewport-sized blur has to be
-   recomputed on every parallax frame, even while dragging a slider. */
 .lobby-frame:not([hidden]) {
   display: contents;
 }
-.home .shade {
-  backdrop-filter: none;
-  background: #100b2bbb;
+.shade > :is(article, .vault) {
+  --start-opacity: 0.25;
+  --rise: 12px;
+  animation: reveal 0.13s ease-out;
 }
-.home > .shade > :is(article, .vault) {
-  animation: reveal 0.18s ease-out;
-}
-.home:not(.decor) .shade > :is(article, .vault) {
+/* A temporary reduction in table effects must not interrupt an open dialog. */
+.app:not(.decor, .limited) .shade > :is(article, .vault) {
   animation: none;
 }
 /* Retain the pixel hover and press states without moving the target. */
@@ -387,7 +385,6 @@ article {
   box-shadow:
     var(--shadow),
     inset 0 0 0 4px #3b3059;
-  animation: reveal 0.18s ease-out;
   scrollbar-color: #685393 #201737;
 }
 h2,
@@ -460,9 +457,36 @@ h3 {
   font-size: 14px;
   padding: 8px;
 }
-.seat-info {
+.shade > .seat-info {
   width: min(94vw, 415px);
   animation: none;
+}
+/* Keep the hit target under the pointer from press through release. */
+:is(
+  button.info,
+  .seat-info button,
+  .bar .move,
+  .hud .icon,
+  .game .log,
+  .shade h2 .icon
+):enabled {
+  transition: none;
+  transform: none;
+  touch-action: manipulation;
+}
+:is(
+    button.info,
+    .seat-info button,
+    .bar .move,
+    .hud .icon,
+    .game .log,
+    .shade h2 .icon
+  ):enabled:active,
+.seat-info .wide[aria-busy="true"] {
+  filter: brightness(0.87);
+}
+.seat-info .wide[aria-busy="true"] {
+  cursor: progress;
 }
 .stats-list {
   display: grid;
@@ -638,6 +662,17 @@ h3 {
   font-size: clamp(11px, 0.92vw, 16px);
   color: inherit;
   font-weight: 600;
+}
+.bar .move > span {
+  width: 4em;
+}
+.bar .move[data-confirming] {
+  background: #ac314d;
+  color: #fff8e5;
+  border-color: #ffcc77;
+  box-shadow:
+    inset 0 -4px #711d43,
+    0 3px #100b20;
 }
 .red {
   background: #b73359;

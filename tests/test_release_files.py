@@ -93,6 +93,11 @@ def test_source_checkout_has_complete_lists_without_dev_install(tree):
     )
     assert {"LICENSE", "NOTICE"} <= expected.keys()
     assert "frontend/public/audio/foley.wav" in expected
+    assert {
+        "frontend/src/ui/Slider.tsx",
+        "frontend/src/ui/slider.css",
+        "frontend/src/ui/Standings.tsx",
+    } <= expected.keys()
     assert "tests/fixtures/v01.json" in expected
     assert "training/reports/arena.json" in expected
     assert "scripts/release_runtime.json" in expected

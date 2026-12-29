@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .performance_qa import TRACK, PerfTable, click, leave
 from .presentation_qa import MONITOR
 
@@ -59,17 +59,23 @@ def run():
             ";".join("(" + body + ")()" for body in (MONITOR, TRACK, THROTTLE))
         )
         page.goto(url)
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".app.limited.shake").wait_for()
         page.locator(".rail:empty").wait_for()
         assert not page.locator(".night-air").count()
         assert page.locator(".sky canvas").is_visible()
         click(page, "游戏设置")
+        animation = "el => getComputedStyle(el).animationName"
+        dialog = page.locator(".app.limited [role=dialog]")
+        assert dialog.evaluate(animation) == "reveal"
         assert (
             page.get_by_role("switch", name="装饰性特效").get_attribute("aria-checked")
             == "true"
         )
         page.locator(".settings h2 button").click()
+        click(page, "行动记录")
+        assert dialog.evaluate(animation) == "reveal"
+        click(page, "关闭行动记录")
         page.evaluate("begin()")
         page.locator(".bar .all").click()
         click(page, "确认全下")

@@ -13,9 +13,11 @@ import { Game, Seat, fmt, modes, styles, request } from "../types";
 import { mixer } from "../media/mixer";
 import { Surface } from "../table/Surface";
 import { Preferences } from "../ui/Preferences";
+import { Slider } from "../ui/Slider";
 import { Saved, bb, pct, errorText, signed } from "./data";
 
 type Suggestion = { move: string; target: number };
+type KnownSeat = Seat & { mode: string; style: string };
 type Frame = {
   game: Game;
   index: number;
@@ -42,10 +44,7 @@ function Notes({ frame: f, omni }: { frame: Frame; omni: boolean }) {
   const actor = g.actor === null ? null : g.seats[g.actor];
   const result = g.done;
   return (
-    <aside className="review-notes">
-      <small>
-        第 {g.hand} 手　·　{fmt(g.small)} / {fmt(g.big)}
-      </small>
+    <>
       <h3>{f.caption}</h3>
       <dl>
         <div>
@@ -98,7 +97,7 @@ function Notes({ frame: f, omni }: { frame: Frame; omni: boolean }) {
         <div className="opponent-list">
           <small>全知视角 · 只影响显示</small>
           {g.seats.slice(1).map((v) => {
-            const seat = v as Seat & { mode: string; style: string };
+            const seat = v as KnownSeat;
             return (
               <div key={v.name}>
                 <strong>{v.name}</strong>
@@ -110,89 +109,144 @@ function Notes({ frame: f, omni }: { frame: Frame; omni: boolean }) {
           })}
         </div>
       )}
-    </aside>
+    </>
   );
 }
 
-type Target = { index: number; omni: boolean };
-type Reply = { target: Target; frame?: Frame; error?: string };
+type Target = { index: number; omni: boolean; dragging?: boolean };
+type Review = {
+  target: Target;
+  visited: Record<number, Frame | undefined>;
+  frame?: Frame;
+  first?: Frame;
+  auto: boolean;
+  error?: string;
+};
+
+// Drop the previous perspective immediately, including folded opponents'
+// cards at showdown. A public hand already on the table stays face up.
+function publicFrame(frame: Frame): Frame {
+  const game = frame.game;
+  const seats = game.seats.map((v, i) => {
+    const { mode, style, ...seat } = v as KnownSeat;
+    if (i && (!game.show || seat.folded)) seat.hole = [];
+    return seat;
+  });
+  return { ...frame, game: { ...game, seats } };
+}
+
+// Only exact responses already seen in this hand and perspective qualify
+// for instant seeking. Never prefetch a later action or deal.
+function seek(old: Review, target: Target, auto = false): Review {
+  const { index, omni } = target;
+  const visited = old.target.omni === omni ? old.visited : {};
+  let frame = visited[index];
+  if (!frame && old.frame && old.frame.index <= index) {
+    frame = old.target.omni && !omni ? publicFrame(old.frame) : old.frame;
+  }
+  return {
+    target,
+    visited,
+    frame,
+    first: old.first,
+    auto: auto && !visited[index]?.game.done,
+  };
+}
 
 export function Replay({ item, close }: { item: Saved; close: () => void }) {
   const { speed } = useContext(Preferences);
-  // A retry or a quick A → B → A seek is a new request, even at the same step.
-  const [target, seek] = useState<Target>({ index: 0, omni: false });
-  const [reply, receive] = useState<Reply>();
-  const [auto, play] = useState(false);
+  const [review, update] = useState<Review>({
+    target: { index: 0, omni: false },
+    visited: {},
+    auto: false,
+  });
+  const [slow, markSlow] = useState<Target>();
+  const { target, frame, auto, error, first, visited } = review;
+  const steps = first?.steps ?? 0;
   const { index, omni } = target;
-  const frame = reply?.frame;
-  const pending = reply?.target !== target;
-  const error = pending ? undefined : reply?.error;
-  const stale = frame?.index !== index || !!error;
+  const pending = !visited[index] && !error;
+  const last = Math.max(steps - 1, 0);
+  const revealed = !!frame && omni && "mode" in frame.game.seats[1];
+  const pause = () => update((s) => (s.auto ? { ...s, auto: false } : s));
   useEffect(() => {
     mixer.visit({ scene: "velvet", duel: false, suspense: false });
-    const pause = () => {
-      if (document.hidden) play(false);
+    const hide = () => {
+      if (document.hidden) pause();
     };
-    document.addEventListener("visibilitychange", pause);
+    document.addEventListener("visibilitychange", hide);
     return () => {
-      document.removeEventListener("visibilitychange", pause);
+      document.removeEventListener("visibilitychange", hide);
       mixer.visit({ scene: "neon", duel: false, suspense: false });
     };
   }, []);
   useEffect(() => {
+    if (!pending) return;
     let live = true;
-    request<Frame>(
-      "review/" + item.id + "?step=" + target.index + "&omni=" + target.omni,
-    )
-      .then((data) => {
+    async function load() {
+      try {
+        const data = await request<Frame>(
+          "review/" + item.id + "?step=" + index + "&omni=" + omni,
+        );
         if (!live) return;
-        receive({ target, frame: data });
-        if (data.index >= data.steps - 1) play(false);
-      })
-      .catch((e) => {
-        if (live) {
-          receive((old) => ({
-            target,
-            frame: old?.frame,
-            error: errorText(e),
-          }));
-          play(false);
-        }
-      });
+        if (
+          data.index !== index ||
+          data.game.hand !== item.number ||
+          !Number.isInteger(data.steps) ||
+          data.steps <= index ||
+          (steps && data.steps !== steps) ||
+          data.game.done !== (index === data.steps - 1) ||
+          data.game.seats.some((seat) => "mode" in seat !== omni)
+        )
+          throw new Error("复盘位置不匹配，请重试");
+        // A → B → A is a new request even when the index matches again.
+        update((s) =>
+          s.target !== target
+            ? s
+            : {
+                ...s,
+                frame: data,
+                first: s.first ?? (omni ? publicFrame(data) : data),
+                visited: { ...s.visited, [index]: data },
+                auto: s.auto && index < data.steps - 1,
+              },
+        );
+      } catch (e) {
+        if (live)
+          update((s) =>
+            s.target !== target
+              ? s
+              : {
+                  ...s,
+                  auto: false,
+                  frame: undefined,
+                  error: errorText(e),
+                },
+          );
+      }
+    }
+    // Coalesce pointer samples without delaying step buttons or keyboard input.
+    const timer = target.dragging ? window.setTimeout(load, 40) : undefined;
+    const status = window.setTimeout(() => markSlow(target), 180);
+    if (!target.dragging) void load();
     return () => {
       live = false;
+      clearTimeout(timer);
+      clearTimeout(status);
     };
-  }, [item.id, target]);
+  }, [item.id, item.number, target, pending, steps]);
   useEffect(() => {
-    if (!auto || pending || stale) return;
+    if (!auto || pending) return;
     const id = window.setTimeout(() => {
-      seek((current) =>
-        current === target ? { ...target, index: target.index + 1 } : current,
+      update((s) =>
+        s.auto && s.target === target
+          ? seek(s, { index: index + 1, omni }, true)
+          : s,
       );
     }, 1450 / speed);
     return () => clearTimeout(id);
-  }, [auto, target, pending, stale, speed]);
-  const go = (n: number) => {
-    play(false);
-    seek({ index: n, omni });
-  };
-  const last = frame ? frame.steps - 1 : 0;
-  // Mask before the normal response arrives. Keep the same canvas and
-  // texture cache across a perspective switch.
-  const visible =
-    frame && !omni && "mode" in frame.game.seats[1]
-      ? {
-          ...frame,
-          game: {
-            ...frame.game,
-            seats: frame.game.seats.map((seat, i) =>
-              i && (!frame.game.show || seat.folded)
-                ? { ...seat, hole: [] }
-                : seat,
-            ),
-          },
-        }
-      : frame;
+  }, [auto, target, pending, speed]);
+  const go = (index: number, dragging = false) =>
+    update((s) => seek(s, { index, omni, dragging }));
   return (
     <main className="reviewer">
       <div className="review-head">
@@ -200,11 +254,19 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
           <ChevronLeft />
           历史对局
         </button>
-        <strong>{item.title}</strong>
+        <strong>
+          {pending && slow === target && steps ? (
+            <span role="status">正在读取第 {index + 1} 步…</span>
+          ) : frame?.game.done ? (
+            item.title
+          ) : (
+            `${item.size} 人桌 · 第 ${item.number} 手`
+          )}
+        </strong>
         <button
           className={omni ? "mint" : ""}
           aria-pressed={omni}
-          onClick={() => seek({ index, omni: !omni })}
+          onClick={() => update((s) => seek(s, { index, omni: !omni }, s.auto))}
         >
           {omni ? <Eye /> : <EyeOff />}全知视角
         </button>
@@ -212,43 +274,48 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
       {error ? (
         <div className="review-message" role="alert">
           {error}
-          <button onClick={() => seek({ ...target })}>重试</button>
+          <button onClick={() => go(index)}>重试</button>
         </div>
       ) : (
-        stale && (
+        !steps && (
           <div className="review-message" role="status">
             正在读取第 {index + 1} 步…
           </div>
         )
       )}
-      {visible && (
+      {first && (
         <>
-          <div className="review-stage" aria-hidden={stale} aria-busy={pending}>
+          <div className="review-stage" aria-busy={pending}>
             <Surface
-              g={visible.game}
-              best={Object.values(visible.game.best).flat()}
-              omni={omni && "mode" in visible.game.seats[1]}
+              g={frame?.game ?? first.game}
+              layoutOnly={!frame}
+              best={frame ? Object.values(frame.game.best).flat() : []}
+              omni={revealed}
             />
           </div>
-          {!stale && (
-            <Notes
-              frame={visible}
-              omni={omni && "mode" in visible.game.seats[1]}
-            />
-          )}
+          <aside className="review-notes" aria-busy={pending}>
+            <small>
+              第 {first.game.hand} 手　·　{fmt(first.game.small)} /{" "}
+              {fmt(first.game.big)}
+            </small>
+            {frame ? <Notes frame={frame} omni={revealed} /> : <h3>…</h3>}
+          </aside>
         </>
       )}
       <div className="review-controls">
-        <button disabled={!index || pending} onClick={() => go(index - 1)}>
+        <button disabled={!index} onClick={() => go(index - 1)}>
           <StepBack />
           上一步
         </button>
         <button
           className="gold"
-          disabled={!auto && (pending || stale)}
+          disabled={!auto && (!frame || !last)}
           onClick={() => {
-            if (!auto && index === last) seek({ index: 0, omni });
-            play(!auto);
+            update((s) =>
+              !s.auto && s.frame?.index === last
+                ? seek(s, { index: 0, omni }, true)
+                : { ...s, auto: !s.auto },
+            );
           }}
         >
           {auto ? (
@@ -256,7 +323,7 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
               <Pause />
               暂停
             </>
-          ) : index === last ? (
+          ) : frame?.index === last ? (
             <>
               <RotateCcw />
               重播
@@ -268,24 +335,28 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
             </>
           )}
         </button>
-        <button
-          disabled={index >= last || pending}
-          onClick={() => go(index + 1)}
-        >
+        <button disabled={index >= last} onClick={() => go(index + 1)}>
           下一步
           <StepForward />
         </button>
-        <input
+        <Slider
           aria-label="复盘进度"
-          disabled={!frame}
-          type="range"
+          aria-valuetext={
+            frame && frame.index !== index
+              ? `前往第 ${index + 1} 步，当前第 ${frame.index + 1} 步`
+              : `第 ${index + 1} 步，共 ${steps} 步`
+          }
+          disabled={!last}
           value={index}
           min={0}
           max={last}
-          onChange={(e) => go(+e.target.value)}
+          onPointerDown={pause}
+          onChange={(e) =>
+            go(+e.target.value, e.currentTarget.matches(":active"))
+          }
         />
         <b>
-          {frame ? index + 1 : 0} / {frame?.steps || 0}
+          {frame ? frame.index + 1 : "–"} / {steps}
         </b>
       </div>
     </main>

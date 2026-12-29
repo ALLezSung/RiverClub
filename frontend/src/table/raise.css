@@ -45,36 +45,7 @@
 .raise-adjust input::-webkit-inner-spin-button {
   appearance: none;
 }
-.raise-slider {
-  --thumb: 18px;
-  --grip: linear-gradient(
-    90deg,
-    var(--gold) 43%,
-    #d88940 43% 57%,
-    var(--gold) 57%
-  );
-  --bevel: inset 0 -3px #d88940, 0 0 0 2px var(--ink);
-  position: relative;
-  display: grid;
-  align-items: center;
-  height: 32px;
-}
-.raise-rail {
-  position: absolute;
-  inset-inline: calc(var(--thumb) / 2);
-  height: 8px;
-  background: #534279;
-  box-shadow:
-    0 0 0 2px #100b20,
-    0 2px 0 2px #352852;
-  pointer-events: none;
-}
-.raise-rail div {
-  height: 100%;
-  background: var(--gold);
-  box-shadow: inset 0 -2px #d88940;
-}
-.raise-rail i {
+.raise-adjust .slider-rail i {
   position: absolute;
   top: 0;
   margin-left: -1px;
@@ -82,51 +53,32 @@
   height: 100%;
   background: #190a35a0;
 }
-.raise-slider input {
-  appearance: none;
-  position: relative;
-  margin: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.raise-slider input::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--thumb);
-  height: 21px;
-  background: var(--grip);
-  border: 2px solid #fff1ab;
-  border-radius: 3px;
-  box-shadow: var(--bevel);
-}
-.raise-slider input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--thumb);
-  height: 21px;
-  background: var(--grip);
-  border: 2px solid #fff1ab;
-  border-radius: 3px;
-  box-shadow: var(--bevel);
-}
-.raise-slider input:active {
-  filter: brightness(1.15);
-}
-.raise-slider input:disabled {
-  cursor: default;
+@media (min-width: 1100px) and (min-height: 611px) {
+  .bar .amount {
+    padding-bottom: 10px;
+  }
+  .raise-adjust .slider input:focus-visible {
+    outline-offset: -2px;
+  }
+  .raise-adjust .slider-rail i[data-label] {
+    height: 13px;
+    background: #b5a2d6;
+  }
+  .raise-adjust .slider-rail i[data-label]::after {
+    content: attr(data-label);
+    position: absolute;
+    top: 19px;
+    left: 1px;
+    transform: translateX(-50%);
+    font:
+      bold 12px/1 Consolas,
+      monospace;
+    color: #d2c6ec;
+    white-space: nowrap;
+  }
 }
 @media (forced-colors: active) {
-  .raise-slider {
-    --grip: ButtonFace;
-  }
-  .raise-rail {
-    border: 1px solid CanvasText;
-  }
-  .raise-rail div {
-    background: Highlight;
-  }
-  .raise-rail i {
+  .raise-adjust .slider-rail i {
     background: GrayText;
   }
 }

@@ -11,7 +11,7 @@ from threading import Event
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .presentation_qa import MONITOR
 
 
@@ -108,7 +108,7 @@ def exit_game(page):
 
 
 def tables(a, b, session):
-    click(b, "新游戏")
+    start_game(b)
     for page in (a, b):
         page.wait_for_selector(".scene canvas")
         assert page.locator(".seat").count() == 6
@@ -122,12 +122,16 @@ def tables(a, b, session):
 
     # A neither refreshes nor opens settings. Its old menu cannot replace B's
     # new preferences or inadvertently select a stale paid profile.
-    click(b, "游戏设置")
+    click(b, "新游戏")
     b.locator(".fields select").first.select_option("8")
     b.get_by_label("电脑 1 风格").select_option("nit")
-    click(b, "保存设置")
-    b.wait_for_selector("article.settings", state="detached")
-    click(a, "新游戏")
+    click(b, "开始游戏")
+    for page in (a, b):
+        page.locator(".scene canvas").wait_for()
+        assert page.locator(".seat").count() == 8
+    exit_game(b)
+    menu(a, b)
+    start_game(a)
     for page in (a, b):
         page.wait_for_selector(".scene canvas")
         assert page.locator(".seat").count() == 8, "stale new-game preferences"
@@ -167,7 +171,7 @@ def old_dialog_and_response(a, b, session):
     a.wait_for_selector("article.load .saves button")
     b.bring_to_front()
     hold(b, "new")
-    click(b, "新游戏")
+    start_game(b)
     b.wait_for_function("!!syncQA.resume")
     for page in (a, b):
         page.wait_for_selector(".scene canvas")
@@ -185,7 +189,7 @@ def old_dialog_and_response(a, b, session):
     # must not unlock the next distinct command before it even reaches HTTP.
     b.evaluate("syncQA.old = syncQA.resume; syncQA.resume = null")
     hold(b, "new", before=True)
-    click(b, "新游戏")
+    start_game(b)
     b.wait_for_function("!!syncQA.resume")
     b.evaluate("syncQA.old()")
     b.wait_for_function("syncQA.finished")
@@ -197,7 +201,7 @@ def old_dialog_and_response(a, b, session):
         page.wait_for_selector(".scene canvas")
     exit_game(a)
     menu(a, b)
-    assert b.evaluate("syncQA.commands.filter(x => x === 'new').length") == 3
+    assert b.evaluate("syncQA.commands.filter(x => x === 'new').length") == 4
     print("Expired load dialog, reconnect and stale game response passed.")
 
 
@@ -295,6 +299,79 @@ def pending_save(a, b, session):
     print("Save during one mocked model call preserves the new settings dialog.")
 
 
+def queued_autosave(a, b, session):
+    click(a, "游戏设置")
+
+    def tab(name):
+        a.get_by_role("tab", name=name).click()
+
+    tab("存档")
+    auto = a.get_by_role("switch", name="自动保存")
+    auto.click()
+    a.locator('.save-options[aria-busy="false"] [aria-checked="false"]').wait_for()
+    assert not session.autosave
+    tab("效果")
+    hold(a, "effects")
+    a.get_by_role("switch", name="CRT 滤镜").click()
+    a.wait_for_function("!!syncQA.resume")
+    tab("存档")
+    auto.click()
+    a.locator('.save-options[aria-busy="true"] [aria-checked="true"]').wait_for()
+    a.keyboard.press("Escape")
+    click(a, "新游戏")
+    a.get_by_text("正在同步存档设置…").wait_for()
+    start = a.get_by_role("button", name="开始游戏")
+    assert start.is_disabled() and not session.autosave
+    release(a)
+    a.locator(".new-game .gold:enabled").wait_for()
+    assert not a.locator(".new-game .buttons small").count()
+    assert "自动保存" not in a.locator(".new-game").inner_text()
+    assert start.is_enabled() and session.autosave
+    a.keyboard.press("Escape")
+    menu(a, b)
+    print("Pending save preference blocks a premature start.")
+
+
+def checkpoint_race():
+    with browser_game(delay=lambda: 60) as (session, browser, url):
+        store = session.store
+        key = store.save(
+            Game(dict(small=100, stack=20000, bots=["normal"], interval=1), 1), False
+        )
+        a, b = (browser.new_page() for _ in range(2))
+        for page in (a, b):
+            page.set_default_timeout(7000)
+            page.add_init_script("(" + WIRE + ")()")
+            page.goto(url)
+        menu(a, b)
+        click(a, "加载存档")
+        click(a, "载入")
+        a.locator(".moves").wait_for()
+        hold(a, "save")
+        click(a, "保存游戏")
+        a.wait_for_function("!!syncQA.resume")
+        b.locator(".moves .red").first.click()
+        b.get_by_role("button", name="下一手").wait_for()
+        release(a)
+        a.get_by_role("button", name="下一手", disabled=False).wait_for()
+        assert not a.get_by_text("已保存当前牌局").count()
+
+        # The next-hand HTTP response describes a save in hand 1. A newer
+        # same-version WS checkpoint in hand 2 must not regress on arrival.
+        hold(a, "next")
+        click(a, "下一手")
+        a.wait_for_function("!!syncQA.resume")
+        b.get_by_text("#2", exact=True).wait_for()
+        click(b, "保存游戏")
+        saved = a.get_by_title("保存游戏 · 上次保存于第 2 手")
+        saved.wait_for()
+        release(a)
+        a.get_by_role("button", name="保存游戏", disabled=False).wait_for()
+        assert saved.is_visible() and store.load(key)[0].hand == 2
+        assert session.state()["saved_current"]
+        print("Checkpoints survive late save and next-hand acknowledgements.")
+
+
 def run():
     with browser_game(PausedModel) as (session, browser, url):
         errors = []
@@ -311,8 +388,10 @@ def run():
         tables(a, b, session)
         old_dialog_and_response(a, b, session)
         effect_race(a, b, session)
+        queued_autosave(a, b, session)
         pending_save(a, b, session)
         assert not errors, errors
+    checkpoint_race()
 
 
 if __name__ == "__main__":

@@ -3,6 +3,12 @@ import type { Setting, Profile } from "../types";
 import { styles, modes } from "../types";
 import { IconButton } from "./IconButton";
 
+const localModes = ["easy", "normal", "hard"];
+const localStyles = Object.keys(styles).filter((key) => key !== "random");
+function roll(options: string[]) {
+  return options[Math.floor(Math.random() * options.length)];
+}
+
 function cpuLabel(index: number, field: "难度" | "风格") {
   const title = `电脑 ${index + 1} ${field}`;
   return { title, "aria-label": title };
@@ -36,7 +42,7 @@ export function Settings({
 }: {
   config: Setting;
   edit: (v: Setting) => void;
-  addModel: () => void;
+  addModel: (seat?: number) => void;
   profiles: Profile[];
 }) {
   const bots = config.bots;
@@ -136,14 +142,14 @@ export function Settings({
           onClick={() =>
             edit({
               ...config,
-              bots: bots.map(() => "random"),
-              styles: bots.map(() => "random"),
+              bots: bots.map(() => roll(localModes)),
+              styles: bots.map(() => roll(localStyles)),
             })
           }
         >
           <PixelDie />
         </IconButton>
-        <button className="add-model" onClick={addModel}>
+        <button className="add-model" onClick={() => addModel()}>
           <Plus />
           添加模型
         </button>
@@ -157,7 +163,7 @@ export function Settings({
               value={m}
               onChange={(e) => {
                 if (e.target.value === "ai") {
-                  addModel();
+                  addModel(i);
                   return;
                 }
                 edit({
@@ -166,7 +172,7 @@ export function Settings({
                 });
               }}
             >
-              {["random", "easy", "normal", "hard"].map((v) => (
+              {["random", ...localModes].map((v) => (
                 <option key={v} value={v}>
                   {modes[v]}
                 </option>
@@ -176,6 +182,12 @@ export function Settings({
                   AI · {p.name}
                 </option>
               ))}
+              {m.startsWith("ai:") &&
+                !profiles.some((p) => "ai:" + p.id === m) && (
+                  <option value={m} disabled>
+                    AI · 模型已失效
+                  </option>
+                )}
               <option value="ai">AI · 添加模型…</option>
             </select>
             <select

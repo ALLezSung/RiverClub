@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -43,6 +43,8 @@ class RenameSave(SaveEdit):
 
 class Effects(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+    autosave: bool = True
+    save_interval: int = Field(default=1, ge=1, le=100)
     ink: Literal["classic", "four"] = "classic"
     speed: Literal[0.5, 1, 1.5, 2] = 1
     decor: bool = True
@@ -116,7 +118,13 @@ def create_app(session: Session):
     except (TypeError, ValueError, RecursionError):
         # A broken sound or display preference cannot block the save library.
         prefs = Effects()
-    session.speed = prefs.speed
+
+    def apply_preferences():
+        session.speed = prefs.speed
+        session.autosave = prefs.autosave
+        session.save_interval = prefs.save_interval
+
+    apply_preferences()
     effects_revision = 0
 
     def effect_frame():
@@ -187,11 +195,18 @@ def create_app(session: Session):
 
     @app.get("/api/saves")
     async def saves():
-        return db.saves()
+        # An out-of-interval save (including the very first one) can reveal
+        # an elimination even if its rank is redacted during an all-in.
+        return [] if session.feed.reveal is not None else db.saves()
 
     def check_save_menu():
         if session.game is not None:
             raise SaveConflict("当前牌局已开始，请回到主菜单后管理存档")
+
+    @app.get("/api/saves/{key}/result")
+    async def result(key: str, revision: Annotated[int, Query(ge=0)]):
+        check_save_menu()
+        return db.slots.result(key, revision)
 
     @app.post("/api/saves/{key}/rename")
     async def rename_save(key: str, data: RenameSave):
@@ -209,21 +224,25 @@ def create_app(session: Session):
         return dict(
             settings=db.settings() if not session.game else None,
             profiles=db.profiles() if not session.game else [],
-            saves=db.saves(),
+            saves=await saves(),
             **effect_frame(),
             state=session.state(),
         )
 
     @app.post("/api/effects")
-    async def effects(values: Effects, snapshot: bool = False):
+    async def effects(
+        values: Effects, snapshot: bool = False, instance: str | None = None
+    ):
         nonlocal prefs, effects_revision
+        if instance is not None and instance != session.instance:
+            return JSONResponse({"detail": "服务已重启，请重新设置"}, 409)
         # A slider or switch updates only its own fields. No await between
         # merging, persisting and publishing the corresponding revision.
         merged = prefs.model_copy(update=values.model_dump(exclude_unset=True))
         if merged != prefs:
             db.effects(merged.model_dump())
             prefs = merged
-            session.speed = prefs.speed
+            apply_preferences()
             effects_revision += 1
             session.broadcast(effect_frame())
         return effect_frame() if snapshot else prefs
@@ -292,6 +311,10 @@ def create_app(session: Session):
         if data["op"] == "new":
             # A second window may have changed a model or the table size
             # since the last menu load. Keep explicit settings for old clients.
+            if "settings_version" in data and (
+                not isinstance(data["settings_version"], str) or "settings" not in data
+            ):
+                raise ValueError("请求格式无效")
             if "settings" not in data:
                 data["settings"] = db.settings() or initial_settings()
             data["settings"] = checked(data["settings"])

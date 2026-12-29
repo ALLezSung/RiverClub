@@ -92,6 +92,9 @@ export type State = {
   version: string;
   game: Game | null;
   saving: boolean;
+  saved_hand: number | null;
+  saved_current: boolean;
+  save_error: string;
   starred: boolean;
   notice: string;
   fast: boolean;
@@ -99,6 +102,8 @@ export type State = {
 };
 export type Profile = { id: string; name: string; url: string; model: string };
 export type Effects = {
+  autosave: boolean;
+  save_interval: number;
   ink: "classic" | "four";
   speed: number;
   decor: boolean;
@@ -127,7 +132,9 @@ export type SaveSummary = {
   summary: string;
   custom: boolean;
   revision: number;
+  rank: number | null;
 };
+export type Result = { hand: number; seats: Pick<Seat, "name" | "rank">[] };
 export const fmt = (x: number) => x.toLocaleString("en-US");
 export const streets = ["翻牌前", "翻牌圈", "转牌圈", "河牌圈"];
 export const modes: Record<string, string> = {

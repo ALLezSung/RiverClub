@@ -229,10 +229,18 @@ def run(quick=False):
                             measure(f"opponent hover {seat + 1}")
                         page.mouse.move(4, 4)
                         continue
-                    page.locator(".bar .all").click()
-                    page.wait_for_timeout(220)
-                    measure("confirm", MODAL)
-                    page.get_by_text("取消", exact=True).click()
+                    shove = page.locator(".bar .all")
+                    box = shove.bounding_box()
+                    shove.click()
+                    assert shove.get_attribute("aria-label") == "确认全下"
+                    assert not page.locator(".shade").count()
+                    assert shove.bounding_box() == box
+                    measure("confirm")
+                    page.keyboard.press("Escape")
+                    page.locator(".log").click()
+                    page.get_by_role("dialog", name="行动记录").wait_for()
+                    measure("history", MODAL)
+                    page.keyboard.press("Escape")
                     page.locator(".info").nth(3).click()
                     page.wait_for_selector('.stats-list[aria-busy="false"]')
                     page.get_by_text("显示隐藏信息").click()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>River Club v${version} · 本机验收与策略评估</title>
+<title>River Club v${version} · 游戏验收与策略评估</title>
 <style>
 :root{color-scheme:dark;--felt:#101124;--deep:#090b1a;--type:#f5f1e8;--faint:#c0bfd8;--line:#343852;--mint:#6ce2bd;--gold:#ffcf72;--code:Consolas,monospace}
 *{box-sizing:border-box}
@@ -102,7 +102,7 @@ footer a{color:var(--gold)}
 <nav class="wrap" aria-label="页内导航">
 <a class="word" href="#start"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M10 0h4v3h3v3h3v3h3v9h-3v3h-5v-3h-1v4h3v3H7v-3h3v-4H9v3H4v-3H1V9h3V6h3V3h3Z"/></svg>RIVER CLUB</a>
 <div class="links">
-<a href="#gallery">游戏画面</a><a href="#validation">本机实测</a><a href="#architecture">系统架构</a><a href="#statistics">统计口径</a><a href="#strategies">策略评估</a><a href="#credits">素材来源</a>
+<a href="#gallery">游戏画面</a><a href="#validation">实测结果</a><a href="#architecture">系统架构</a><a href="#statistics">统计口径</a><a href="#strategies">策略评估</a><a href="#credits">素材来源</a>
 </div>
 </nav>
 </header>
@@ -112,14 +112,14 @@ footer a{color:var(--gold)}
 <div><div class="kicker">River Club &nbsp;/&nbsp; L4</div>
 <h1><small>RIVER CLUB　v$version</small>霓虹德州</h1>
 <p>离线验收报告。浏览器画面、交互实测和规则审计来自本次完整检查，策略对照使用项目保留的评估数据。</p>
-<a class="tag" href="#validation">查看本机实测结果 ↓</a></div>
+<a class="tag" href="#validation">查看实测结果 ↓</a></div>
 <a href="#gallery" class="plate" aria-label="查看游戏截图"></a>
 </div>
 <div class="metrics">
 <div><strong>$tests</strong><span>默认策略通过的自动测试</span></div>
 <div><strong>$tournaments</strong><span>独立规则审计场次</span></div>
 <div><strong>$fps FPS</strong><span>八人七池 · $width × $height</span></div>
-<div><strong>$hands</strong><span>持续运行 $minutes 分钟的参与手数</span></div>
+<div><strong>$hands</strong><span>稳定性测试手数（$cycles 轮，$minutes 分钟）</span></div>
 </div>
 </section>
 <section id="gallery" class="block"><div class="kicker">01 / At the table</div><h2>从牌桌到复盘</h2>
@@ -127,8 +127,8 @@ footer a{color:var(--gold)}
 <div id="slides" aria-live="polite">$figures</div>
 </section>
 <section id="validation" class="block">
-<div class="kicker">02 / Local measurements</div><h2>本机实测</h2>
-<p class="caption">完整检查耗时 $duration 分钟，包含 $suites 组浏览器检查。旧版策略通过 $legacy 项自动测试。独立规则审计还核对了 $snapshots 次快照恢复。</p>
+<div class="kicker">02 / Measurements</div><h2>实测结果</h2>
+<p class="caption">${timing}耗时 $duration 分钟。共完成 $suites 组浏览器检查。旧版策略通过 $legacy 项自动测试。独立规则审计还核对了 $snapshots 次快照恢复。</p>
 <h3>控件响应时间</h3>
 <p class="caption">Edge $edge，每项 $samples 次。表内单位为毫秒，按中位数 / P95 排列。连续拖动音量滑块共发出 $writes 次更新请求。</p>
 <div class="scroll" tabindex="0">

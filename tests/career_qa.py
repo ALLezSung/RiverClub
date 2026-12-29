@@ -7,7 +7,7 @@ from backend.poker.analysis.career import Result
 from backend.poker.engine import Game
 from backend.poker.engine.settings import STYLES
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .presentation_qa import HeadsUp
 from .scenarios import royal_table
 from .workspace import QA, SIZES
@@ -167,7 +167,7 @@ def run():
         page.evaluate("document.fonts.ready")
         page.wait_for_timeout(530)
         snap("main-menu")
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail:empty")
         page.locator(".all").click()
         click("确认全下")

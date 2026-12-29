@@ -107,6 +107,13 @@ def test_old_database_open_rename_overwrite_delete(tmp_path, version):
         s.command(dict(op="load", id="old", version=s.version, revision=1))
         if version == 1:
             assert [seat.rank for seat in s.game.seats] == [2, 2, 2, 0]
+            assert old["rank"] == renamed["rank"] == 2
+            assert [v["rank"] for v in store.slots.result("old", 1)["seats"]] == [
+                2,
+                2,
+                2,
+                1,
+            ]
         assert await s.save(s.version) == "old"
         assert store.resume("old")[0].snapshot() == s.game.snapshot()
         s.replace()
@@ -317,11 +324,13 @@ def test_database_failure_rolls_back_whole_slot_without_losing_binding(tmp_path)
         s.replace(Game(CONFIG, 1), new=True)
         key = await s.save(s.version)
         original = s.game.snapshot()
-        s.command(dict(op="act", action="fold", version=s.version))
         with store.db() as db:
             db.execute(
                 "create trigger broken before insert on save_meta begin select raise(abort,'io'); end"
             )
+        s.command(dict(op="act", action="fold", version=s.version))
+        assert s.game.done and s.state()["save_error"] == "自动保存失败，请手动保存"
+        assert s.slot.id == key and store.journal.stats()["totals"]["hands"] == 1
         with pytest.raises(sqlite3.IntegrityError):
             await s.save(s.version)
         assert (
@@ -331,6 +340,7 @@ def test_database_failure_rolls_back_whole_slot_without_losing_binding(tmp_path)
         with store.db() as db:
             db.execute("drop trigger broken")
         assert await s.save(s.version) == key
+        assert not s.state()["save_error"]
         s.command(dict(op="star", version=s.version))
         s.replace()
         history = store.journal.recent()
@@ -343,7 +353,8 @@ def test_database_failure_rolls_back_whole_slot_without_losing_binding(tmp_path)
     asyncio.run(run())
 
 
-def test_disconnected_pending_request_binds_after_model_action(tmp_path):
+@pytest.mark.parametrize("move,actor", [("call", 0), ("fold", None)])
+def test_disconnected_pending_request_binds_after_model_action(tmp_path, move, actor):
     async def run():
         store = Store(tmp_path / "delayed.db")
         key = store.set_profile("offline", "http://localhost", "mock", "")
@@ -352,7 +363,7 @@ def test_disconnected_pending_request_binds_after_model_action(tmp_path):
         async def choose(*_):
             entered.set()
             await release.wait()
-            return "call", 0
+            return move, 0
 
         s = Session(store, decide=choose, delay=lambda: 0)
         game = Game({**CONFIG, "bots": ["ai:" + key]}, 0)
@@ -371,7 +382,9 @@ def test_disconnected_pending_request_binds_after_model_action(tmp_path):
                 joined = asyncio.create_task(s.save(s.version))
                 release.set()
                 assert await joined == old
-                assert store.load(old)[0].actor == 0
+                assert store.load(old)[0].actor == actor
+                # A fold closes the hand. Auto and manual share this write.
+                assert store.saves()[0]["revision"] == 1
                 assert await s.save(s.version) == old
                 assert len(store.saves()) == 1 and store.saves()[0]["revision"] == 2
         s.replace()
@@ -404,5 +417,332 @@ def test_failed_load_and_untrusted_id_cannot_redirect_overwrite(tmp_path):
                 == "{"
             )
         s.replace()
+
+    asyncio.run(run())
+
+
+def test_autosave_preferences_and_interval_survive_resume(tmp_path):
+    async def run():
+        store = Store(tmp_path / "prefs.db")
+        store.effects(dict(speed=1.5))  # v0.2.2
+        s = Session(store)
+        async with client_for(s) as api:
+            initial = (await api.get("/api/menu")).json()["effects"]
+            assert initial["autosave"] and initial["save_interval"] == 1
+            assert store.effects() == dict(speed=1.5)
+            stale = await api.post(
+                "/api/effects?instance=retired", json=dict(autosave=False)
+            )
+            assert stale.status_code == 409 and s.autosave
+            assert store.effects() == dict(speed=1.5)
+            for value in [0, 101, -1, 1.5, None, "2", True]:
+                response = await api.post(
+                    "/api/effects", json=dict(save_interval=value)
+                )
+                assert response.status_code == 400
+            assert (
+                await api.post("/api/effects", json=dict(autosave=0))
+            ).status_code == 400
+            assert (
+                await api.post("/api/effects", json=dict(save_interval=2))
+            ).is_success
+            s.replace(Game(CONFIG, 1), new=True)
+            s._act(("fold", 0))
+            assert not store.saves() and s.state()["saved_hand"] is None
+            s._next()
+            s._act(("fold", 0))
+            (row,) = store.saves()
+            assert s.state()["saved_hand"] == 2 and row["revision"] == 0
+            s.replace()
+            named = store.slots.rename(row["id"], 0, "夜场")
+
+        s = Session(Store(store.path))
+        async with client_for(s) as api:
+            assert s.autosave and s.save_interval == 2 and s.speed == 1.5
+            s.command(dict(op="load", version=s.version, id=named["id"], revision=1))
+            assert s.state()["saved_hand"] == 2 and store.saves() == [named]
+            s._next()
+            s._act(("fold", 0))
+            assert store.saves() == [named]
+            assert await s.save(s.version) == row["id"]
+            assert s.state()["saved_hand"] == 3
+            s._next()
+            s._act(("fold", 0))
+            (latest,) = store.saves()
+            assert latest["title"] == "夜场" and latest["revision"] == 3
+            assert store.load(row["id"])[0].hand == s.state()["saved_hand"] == 4
+            assert (
+                await api.post("/api/effects", json=dict(autosave=False))
+            ).is_success
+            s._next()
+            s._act(("fold", 0))
+            s._next()
+            s._act(("fold", 0))
+            assert store.saves() == [latest]
+            s.replace()
+            assert s.state()["saved_hand"] is None
+        restarted = Session(Store(store.path))
+        async with client_for(restarted):
+            assert not restarted.autosave and restarted.save_interval == 2
+            assert store.journal.stats()["totals"]["hands"] == 6
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("seed,rank", [(1, 2), (3, 1)])
+def test_result_is_read_only_redacted_and_revision_checked(tmp_path, seed, rank):
+    async def run():
+        store = Store(tmp_path / "end.db")
+        s = Session(store)
+        async with client_for(s) as api:
+            s.save_interval = 100
+            g = Game({**CONFIG, "stack": 200}, seed)
+            s.replace(g, new=True)
+            s.command(dict(op="act", action="allin", version=s.version))
+            (row,) = store.saves()
+            assert row["rank"] == rank and row["revision"] == 0
+            path = f"/api/saves/{row['id']}/result"
+            hidden = (await api.get("/api/menu")).json()
+            assert (
+                hidden["state"]["game"]["runout"]
+                and not hidden["state"]["game"]["over"]
+            )
+            assert hidden["state"]["saved_hand"] is None
+            assert hidden["saves"] == (await api.get("/api/saves")).json() == []
+            assert (await api.get(path, params=dict(revision=0))).status_code == 409
+            # Leaving before the last street cannot discard a completed tournament.
+            s.command(dict(op="menu", version=s.version))
+            stats = store.journal.stats()
+            assert stats["totals"]["finished"] == 1 and stats["totals"]["hands"] == 1
+            assert (await api.get(path)).status_code == 400
+            assert (await api.get(path, params=dict(revision=-1))).status_code == 400
+            assert (
+                await api.get(path, headers={"origin": "https://example.org"})
+            ).status_code == 403
+            listed = (await api.get("/api/saves")).json()
+            assert listed == [row]
+            renamed = store.slots.rename(row["id"], 0, "冠军桌")
+            assert renamed["rank"] == rank
+            stale = await api.get(path, params=dict(revision=0))
+            assert stale.status_code == 409 and stale.json()["code"] == "save_conflict"
+            before = s.state()
+            for _ in range(3):
+                result = await api.get(path, params=dict(revision=1))
+                assert result.json() == {
+                    "hand": 1,
+                    "seats": [
+                        {"name": "你", "rank": rank},
+                        {"name": g.seats[1].name, "rank": 3 - rank},
+                    ],
+                }
+            assert s.state() == before and s.game is None and s.task is None
+            assert store.journal.stats() == stats and store.saves() == [renamed]
+            store.slots.delete(row["id"], 1)
+            assert (await api.get(path, params=dict(revision=1))).status_code == 409
+            assert store.saves() == [] and store.journal.stats() == stats
+
+    asyncio.run(run())
+
+
+def test_bust_watch_restore_and_fast_finish_share_one_slot(tmp_path):
+    async def run():
+        store = Store(tmp_path / "watch.db")
+        s = Session(store, delay=lambda: 0)
+        s.save_interval = 100
+        g = Game(dict(stack=2000, small=100, interval=1, bots=["normal"] * 2), 2)
+        s.replace(g, new=True)
+        for move in ["allin", "call", "fold"]:
+            s._act((move, 0))
+        s.command(dict(op="skip", version=s.version))
+        (bust,) = store.saves()
+        key = bust["id"]
+        assert g.seats[0].rank == 3 and bust["rank"] is None
+        assert store.load(key)[1] is False
+        with pytest.raises(ValueError, match="尚未结束"):
+            store.slots.result(key, bust["revision"])
+        stats = store.journal.stats()
+        assert stats["totals"]["finished"] == 1
+        s.replace()
+        store.slots.rename(key, 0, "继续观战")
+        s.command(dict(op="load", id=key, revision=1, version=s.version))
+        s.command(dict(op="watch", version=s.version))
+        s.save_interval = 1
+        s._next()
+        s._act(("fold", 0))
+        assert store.load(key)[1] is True and store.saves()[0]["rank"] is None
+        s.replace()
+        s.command(dict(op="load", id=key, version=s.version))
+        assert s.spectate and not s.fast and s.game.hand == 2
+        with s.subscribe():
+            s.command(dict(op="fast", version=s.version))
+            await asyncio.wait_for(s.task, 5)
+        (finish,) = store.saves()
+        assert finish["title"] == "继续观战" and finish["revision"] == 3
+        assert finish["rank"] == 3 and finish["id"] == key
+        assert store.load(key)[0].snapshot() == s.game.snapshot()
+        assert store.slots.result(key, 3)["hand"] == s.game.hand
+        assert store.journal.stats() == stats
+        s.replace()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_disabling_autosave_only_finishes_an_existing_slot(tmp_path, bound):
+    async def run():
+        store = Store(tmp_path / "disabled.db")
+        s = Session(store)
+        s.autosave = False
+        s.replace(Game({**CONFIG, "stack": 200}, 1), new=True)
+        if bound:
+            key = await s.save(s.version)
+        s._act(("allin", 0))
+        s.command(dict(op="skip", version=s.version))
+        if bound:
+            (final,) = store.saves()
+            assert final["id"] == key and final["rank"] == 2
+        else:
+            assert store.saves() == []
+        s.replace()
+
+    asyncio.run(run())
+
+
+def test_automatic_conflict_never_recreates_deleted_progress(tmp_path):
+    async def run():
+        store = Store(tmp_path / "conflict.db")
+        s = Session(store)
+        s.replace(Game(CONFIG, 1), new=True)
+        key = await s.save(s.version)
+        Store(store.path).slots.delete(key, 0)
+        stale = s.version
+        s._act(("fold", 0))
+        with pytest.raises(ValueError):
+            await s.save(stale)
+        s._next()
+        s._act(("fold", 0))
+        assert not store.saves() and s.state()["saved_hand"] is None
+        assert "新建存档" in s.state()["save_error"]
+        fresh = await s.save(s.version)
+        assert fresh != key and not s.state()["save_error"]
+        s._next()
+        s._act(("fold", 0))
+        (recent,) = store.saves()
+        assert recent["id"] == fresh and recent["revision"] == 1
+        s.replace()
+
+    asyncio.run(run())
+
+
+def test_failed_first_autosave_retries_only_on_a_new_settlement(tmp_path):
+    async def run():
+        store = Store(tmp_path / "failure.db")
+        s = Session(store)
+        s.replace(Game(CONFIG, 1), new=True)
+        with store.db() as db:
+            db.execute(
+                "create trigger broken before insert on save_meta begin select raise(abort,'private'); end"
+            )
+        s._act(("fold", 0))
+        assert s.game.done and s.state()["save_error"] == "自动保存失败，请手动保存"
+        assert not store.saves() and s.slot is None and s.saved_hand is None
+        with store.db() as db:
+            db.execute("drop trigger broken")
+        s.command(dict(op="star", version=s.version))
+        s._publish(None)
+        s._next()
+        assert not store.saves() and s.state()["save_error"]
+        s._act(("fold", 0))
+        (row,) = store.saves()
+        assert not s.state()["save_error"] and s.saved_hand == 2
+        assert row["revision"] == 0 and store.resume(row["id"])[2].closed == 2
+        assert store.journal.stats()["totals"]["hands"] == 2
+        s.replace()
+
+    asyncio.run(run())
+
+
+def test_legacy_metadata_upgrade_skips_invalid_rows_without_rewriting_saves(tmp_path):
+    path = tmp_path / "old.db"
+    g = play(Game({**CONFIG, "stack": 200}, 3))
+    final = dict(version=2, game=g.snapshot(), spectate=False)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.executescript("""
+            create table saves(id text primary key, stamp integer, title text, state text);
+            create table save_meta(id text primary key, name text, revision integer not null);
+            insert into save_meta values('0','旧冠军',4);
+        """)
+        samples = [
+            json.dumps(final),
+            json.dumps({**final, "version": 99}),
+            "{}",
+            "{",
+            b"\xff",
+        ]
+        db.executemany(
+            "insert into saves values(?,42,'旧局',?)",
+            [(str(i), raw) for i, raw in enumerate(samples)],
+        )
+    for _ in range(2):
+        store = Store(path)
+        rows = sorted(store.saves(), key=lambda r: r["id"])
+        assert rows[0]["title"] == "旧冠军" and rows[0]["revision"] == 4
+        assert [r["rank"] for r in rows] == [1, None, None, None, None]
+        assert store.slots.result("0", 4)["seats"][0]["rank"] == 1
+        for row in rows[1:]:
+            with pytest.raises(ValueError):
+                store.slots.result(row["id"], 0)
+        with store.db() as db:
+            assert [
+                r[0] for r in db.execute("select state from saves order by id")
+            ] == samples
+
+
+def test_damaged_text_is_local_to_one_save_label(tmp_path):
+    store = Store(tmp_path / "labels.db")
+    game = Game(CONFIG, 1)
+    first, second = store.save(game, False), store.save(game, False)
+    store.slots.rename(first, 0, "周末杯")
+    with store.db() as db:
+        db.execute("update saves set title=cast(x'ff' as text) where id=?", (second,))
+        db.execute(
+            "update save_meta set name=cast(x'fe' as text) where id=?", (second,)
+        )
+    rows = {row["id"]: row for row in store.saves()}
+    assert rows[first]["title"] == "周末杯" and rows[first]["custom"]
+    assert rows[second]["title"] == "未命名存档" and not rows[second]["custom"]
+    assert store.load(second)[0].snapshot() == game.snapshot()
+    assert store.slots.rename(second, 0, "练习")["title"] == "练习"
+
+
+def test_save_position_within_knockout_hand_and_spectator_choice(tmp_path):
+    async def run():
+        store = Store(tmp_path / "decision.db")
+        s = Session(store, delay=lambda: 60)
+        s.autosave = False
+        s.replace(
+            Game(dict(stack=2000, small=100, interval=1, bots=["normal"] * 2), 2),
+            new=True,
+        )
+        with s.subscribe() as q:
+            assert not q.get_nowait()["saved_current"]
+            version = s.version
+            key = await s.save(version)
+            update = q.get_nowait()
+            assert update["saved_current"] and update["version"] == version
+            assert "cues" not in update
+            for move in ["allin", "call", "fold"]:
+                s._act((move, 0))
+            assert not s.state()["saved_current"]
+            s.command(dict(op="skip", version=s.version))
+            assert s.state()["saved_hand"] == s.game.hand == 1
+            assert not s.state()["saved_current"] and not store.load(key)[0].done
+            assert await s.save(s.version) == key and s.state()["saved_current"]
+            assert store.load(key)[0].done and not store.load(key)[1]
+            s.command(dict(op="watch", version=s.version))
+            assert not s.state()["saved_current"]
+            assert await s.save(s.version) == key and store.load(key)[1]
+            assert len(store.saves()) == 1 and s.state()["saved_current"]
+            s.replace()
 
     asyncio.run(run())

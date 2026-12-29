@@ -29,8 +29,8 @@ export function dismissLobby(close: () => void, decor: boolean) {
   };
 }
 
-// Keep Tab inside the topmost overlay, including a raised all-in confirmation
-// or a ranking dialog that appeared while the game settings were open.
+// Keep Tab inside the topmost overlay, e.g. a ranking dialog that
+// appeared while the game settings were open.
 export function ModalLayer({
   close,
   children,
@@ -126,7 +126,7 @@ export function Dialog({
 }: {
   title: string;
   icon: ReactNode;
-  kind: "settings" | "model" | "load" | "exit";
+  kind: "settings" | "new-game" | "model" | "load" | "exit";
   busy?: boolean;
   close: () => void;
   children: ReactNode;
@@ -138,7 +138,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={kind}
+        className={kind === "new-game" ? "settings new-game" : kind}
       >
         <h2 id={id}>
           {icon}

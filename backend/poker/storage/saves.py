@@ -86,19 +86,28 @@ MAX_DATE_MS = 8_640_000_000_000_000  # JavaScript Date spans ±100 million days.
 SUMMARY = f"""
     select s.id, case when typeof(s.stamp) = 'integer'
         and s.stamp between -{MAX_DATE_MS} and {MAX_DATE_MS} then s.stamp end as stamp,
-        s.title as summary, m.name, coalesce(m.revision, 0) as revision
+        case when typeof(s.title) = 'text' then cast(s.title as blob) end as summary,
+        case when typeof(m.name) = 'text' then cast(m.name as blob) end as name,
+        coalesce(m.revision, 0) as revision,
+        case when typeof(m.rank) = 'integer' and m.rank between 1 and 8 then m.rank end as rank
     from saves s left join save_meta m on s.id=m.id
 """
 
 
 def summary(row):
     data = dict(row)
-    name = data.pop("name")
-    # A damaged label must not prevent browsing or deleting other saves.
-    if not isinstance(data["summary"], str) or not data["summary"].strip():
-        data["summary"] = "未命名存档"
-    if not isinstance(name, str) or not name.strip():
-        name = None
+
+    def label(raw):
+        # SQLite TEXT can contain invalid UTF-8. Decode just these two
+        # fields separately so one damaged label cannot hide other saves.
+        try:
+            value = raw.decode("utf8") if raw else ""
+        except UnicodeDecodeError:
+            return None
+        return value if value.strip() else None
+
+    name = label(data.pop("name"))
+    data["summary"] = label(data["summary"]) or "未命名存档"
     return dict(
         **data,
         title=name if name is not None else data["summary"],
@@ -111,6 +120,32 @@ def check_revision(row, revision):
         raise SaveConflict("存档已更新或删除，请重新选择")
 
 
+def final_rank(game):
+    if game.done and len(game.alive()) == 1:
+        return game.seats[0].rank or 1
+    return None
+
+
+def index_legacy_results(db):
+    # Run once, under the schema upgrade lock. Avoid replaying every hand in
+    # a large library. Only a fully validated final can contribute a rank.
+    for key, state in db.execute("select id, cast(state as blob) from saves"):
+        try:
+            raw = json.loads(state)["game"]
+            if not raw["done"] or sum(not s["rank"] for s in raw["seats"]) != 1:
+                continue
+            game, _, _ = restore(key, state)
+        except (ValueError, KeyError, TypeError, RecursionError):
+            continue  # Leave damaged or unknown saves available for management.
+        db.execute(
+            """
+            insert into save_meta(id, revision, rank) values(?,0,?)
+            on conflict(id) do update set rank=excluded.rank
+            """,
+            (key, final_rank(game)),
+        )
+
+
 class SaveSlots:
     def __init__(self, connect):
         self.connect = connect
@@ -121,6 +156,10 @@ class SaveSlots:
                 create table if not exists saves(id text primary key, stamp integer, title text, state text);
                 create table if not exists save_meta(id text primary key, name text, revision integer not null);
             """)
+            db.execute("begin immediate")
+            if "rank" not in {r[1] for r in db.execute("pragma table_info(save_meta)")}:
+                db.execute("alter table save_meta add column rank integer")
+                index_legacy_results(db)
 
     def write(self, g, spectate, progress=None, *, slot: Slot | None = None) -> Slot:
         g.validate()
@@ -155,13 +194,13 @@ class SaveSlots:
                     (stamp, title, state, key, slot.stamp),
                 ).rowcount:
                     raise SaveConflict("原存档已更新或删除，再次保存将新建存档")
-                db.execute(
-                    """
-                    insert into save_meta(id, revision) values(?,1)
-                    on conflict(id) do update set revision=revision+1
+            db.execute(
+                """
+                insert into save_meta(id, revision, rank) values(?,?,?)
+                on conflict(id) do update set revision=revision+1, rank=excluded.rank
                 """,
-                    (key,),
-                )
+                (key, int(slot is not None), final_rank(g)),
+            )
         return Slot(key, stamp)
 
     def summaries(self):
@@ -184,6 +223,15 @@ class SaveSlots:
             check_revision(row, revision)
         return restore(key, row["state"]), Slot(key, row["stamp"])
 
+    def result(self, key, revision):
+        (game, _, _), _ = self.open(key, revision)
+        if final_rank(game) is None:
+            raise ValueError("比赛尚未结束")
+        return dict(
+            hand=game.hand,
+            seats=[dict(name=s.name, rank=s.rank or 1) for s in game.seats],
+        )
+
     @staticmethod
     def _lock(db, key, revision):
         db.execute("begin immediate")
@@ -195,7 +243,10 @@ class SaveSlots:
         with self.connect() as db:
             self._lock(db, key, revision)
             db.execute(
-                "insert or replace into save_meta(id, name, revision) values(?,?,?)",
+                """
+                insert into save_meta(id, name, revision) values(?,?,?)
+                on conflict(id) do update set name=excluded.name, revision=excluded.revision
+                """,
                 (key, name, revision + 1),
             )
             return summary(db.execute(SUMMARY + " where s.id=?", (key,)).fetchone())

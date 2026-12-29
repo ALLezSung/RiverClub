@@ -70,7 +70,8 @@ export function Career({
       ask(0);
     }
   }
-  if (item) return <Replay item={item} close={() => watch(undefined)} />;
+  if (item)
+    return <Replay key={item.id} item={item} close={() => watch(undefined)} />;
   return (
     <>
       <ModalLayer close={close} className="profile-page">

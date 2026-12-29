@@ -4,7 +4,7 @@ import os
 
 from scripts.release_files import version
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .workspace import QA
 
 
@@ -32,11 +32,11 @@ def exercise(page, session, url):
     assert page.request.get(url + "/api/health").json()["version"] == version()
     snap("lobby")
     for n in (8, 2, 6):
-        click("游戏设置")
-        page.locator("select").first.select_option(str(n))
-        click("保存设置")
-        page.wait_for_selector("article", state="detached")
         click("新游戏")
+        assert session.game is None
+        page.locator("select").first.select_option(str(n))
+        click("开始游戏")
+        page.wait_for_selector("article", state="detached")
         page.wait_for_selector(".scene canvas")
         assert page.locator(".seat").count() == n
         snap("table" + str(n))
@@ -78,13 +78,13 @@ def exercise(page, session, url):
     session.delay = lambda: 10
     page.route("**/api/play", delayed, times=1)
     with page.expect_response("**/api/play") as received:
-        click("新游戏")
+        start_game(page)
     assert received.value.ok
     page.wait_for_selector("nav button:enabled")
     assert not page.locator(".scene").count()
     print("Stale HTTP response ignored after WS game replacement")
     session.delay = lambda: 0.035
-    click("新游戏")
+    start_game(page)
     for step in range(32):
         page.wait_for_timeout(220)
         if page.locator(".result").count():
@@ -92,8 +92,9 @@ def exercise(page, session, url):
         elif page.locator(".amount").count():
             page.get_by_label("下注滑块").press("End")
             page.locator(".move.gold").click()
-            click("取消")
+            assert page.get_by_role("button", name="确认全下").is_visible()
             click("MIN")
+            assert not page.get_by_role("button", name="确认全下").count()
             assert page.locator(".move.gold").is_enabled()
             snap("actions")
             break

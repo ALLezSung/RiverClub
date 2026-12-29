@@ -28,7 +28,7 @@ def run():
             page.keyboard.press("Escape")
             page.locator(".shade").wait_for(state="detached")
 
-        for name in ["游戏设置", "玩家档案", "加载存档"] * 2:
+        for name in ["新游戏", "游戏设置", "玩家档案", "加载存档"] * 2:
             button(name).focus()
             page.keyboard.press("Enter")
             dialog = page.get_by_role("dialog", name=name)

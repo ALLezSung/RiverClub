@@ -6,6 +6,7 @@ evaluation are embedded. Nothing is read from the player database.
 
 import argparse
 import base64
+import hashlib
 import json
 import re
 from html import escape
@@ -26,13 +27,17 @@ REPORT = RUN / f"River-Club-v{version()}.html"
 SCENES = [
     ("river-1280", "河牌行动", "同一牌桌中的淘汰、弃牌和公共牌悬停。"),
     ("main-menu", "主菜单", "比赛、存档、玩家档案与设置的入口。"),
-    ("current-加载存档", "加载存档", "存档列表支持直接载入、重命名与删除。"),
+    ("current-加载存档", "加载存档", "同一场比赛的手动与自动保存共用一份存档。"),
+    ("save-options", "自动保存", "调整结算后的保存间隔，或关闭自动保存。"),
+    ("saved-result", "查看结果", "完赛存档只读展示名次，不重新结算。"),
     (
         "settings-game",
-        "游戏设置",
-        "每场开始才确定随机难度与风格，大模型席位须单独指定。",
+        "新游戏",
+        "骰子直接抽取本地难度与风格，大模型席位须单独指定。",
     ),
     ("stress-8-1280", "八人牌桌", "在有限空间内检查长金额、三个底池和加注面板。"),
+    ("confirm-all-in", "全下确认", "原位显示投入金额，再点同一按钮才会全下。"),
+    ("seat-info", "电脑详情", "主动查看后显示本场难度和风格。"),
     ("royal-8-1280", "七个底池", "八人平分主池和六个边池。"),
     ("flop-equity", "提前摊牌", "权益计算只使用当时已公开的牌和可参与的底池。"),
     ("deck-classic", "经典红黑", "数字牌、角标和镜像人物牌。"),
@@ -203,16 +208,25 @@ def build(qa, output):
         test.get("version") != version()
         or test.get("level") != expected.level
         or not test.get("audit")
-        or set(test.get("suites_passed", [])) != set(expected.suites)
+        or sorted(test.get("suites_passed", [])) != sorted(expected.suites)
+        or test.get("stability") not in ("short", "targeted")
     ):
         raise ValueError(
             "Run scripts/check_project.py --level L4 for this version first"
         )
+    data = (qa / "endurance.json").read_bytes()
+    endurance = json.loads(data)
+    if (
+        hashlib.sha256(data).hexdigest() != test.get("endurance_sha256")
+        or endurance.get("profile") != test["stability"]
+        or endurance.get("passed") is not True
+    ):
+        raise ValueError("Missing or mismatched stability evidence for --level L4")
     rules = read(qa.parent / "audit.json")["rules"]
     arena = read(ROOT / "training/reports/arena.json")
     perf = read(qa / "bench.json")
     probe = read(qa / "current.json")
-    last = read(qa / "endurance.json")["observations"][-1]
+    last = endurance["observations"][-1]
     tabs, figures = gallery(qa)
     tpl = Template(
         Path(__file__).with_name("release_report.html").read_text(encoding="utf8")
@@ -224,6 +238,8 @@ def build(qa, output):
             legacy=f"{test['pytest']['v1']:d}",
             suites=len(test["suites_passed"]),
             duration=f"{test['seconds'] / 60:.1f}",
+            timing="并行检查中最长一组" if test.get("commit") else "完整检查",
+            cycles=last["cycles"],
             games=f"{arena['games']:,d}",
             seeds=f"{arena['seeds']:d}",
             tournaments=f"{rules['tournament']:,d}",

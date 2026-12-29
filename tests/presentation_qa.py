@@ -5,7 +5,7 @@ import json
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .workspace import QA
 
 
@@ -117,11 +117,14 @@ def run():
         page.get_by_title("开启音效").click()
         page.wait_for_function("audioLog.loops.length===1")
         check_audio(page)
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail .flight")
         settings()
         toggle("装饰性特效")
         assert not page.locator(".night-air,.confetti").count()
+        assert page.get_by_role("dialog").evaluate(
+            "el => getComputedStyle(el).animationName === 'none'"
+        )
         assert page.locator(".crt.shake").count()
         toggle("屏幕震动")
         assert not page.locator(".shake").count()
@@ -141,6 +144,7 @@ def run():
         assert not page.locator(".filled").count()
         assert not page.locator(".win,.out").count()
         assert page.locator(".equity:visible").count() == 2
+        assert page.locator(".bar strong").inner_text() == "提前摊牌 · 翻牌前"
         snap("early-all-in")
         settings()
         toggle("装饰性特效")
@@ -173,7 +177,7 @@ def run():
         assert session.progress.records[0].hands == 1
         assert not page.locator(".rail>*").count()
         page.locator(".end .wide").click()
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail:empty")
         shove()
         initial = session.game.snapshot()
@@ -194,7 +198,7 @@ def run():
         page.locator(".end .wide").click()
         page.route("**/audio/*", lambda route: route.abort())
         page.reload()
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail:empty")
         shove()
         click("跳过演出")

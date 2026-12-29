@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import { Info } from "lucide-react";
 import { fmt, Game, streets } from "../types";
 import { avatar, ImageCard, Scene } from "./Scene";
 import { knockoutAvatar } from "./art";
@@ -8,6 +7,21 @@ import "./surface.css";
 
 const icons = Array.from({ length: 8 }, (_, i) => avatar(i));
 const knockedOut = knockoutAvatar();
+const infoBadge = (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+    <path fill="#17102d" d="M3 1h10v1h2v2h1v9h-1v2h-2v1H3v-1H1v-2H0V4h1V2h2z" />
+    <path
+      fill="#8871ad"
+      d="M3 1h10v1h1v1h1v10h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z"
+    />
+    <path
+      fill="currentColor"
+      d="M3 1h10v1h1v1h1v8h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z"
+    />
+    <path fill="#fff5ed" d="M3 1h10v1H3zM2 2h1v1H2z" />
+    <path fill="#24193b" d="M7 3h2v2H7zM5 6h4v4h2v1H5v-1h2V7H5z" />
+  </svg>
+);
 const spots: Record<number, number[][]> = {
   2: [[50, 4.5]],
   3: [
@@ -65,6 +79,7 @@ function at([x, y]: number[]) {
 
 export function Surface({
   g,
+  layoutOnly = false,
   fast = false,
   inspect,
   best = [],
@@ -74,6 +89,7 @@ export function Surface({
   children,
 }: {
   g: Game;
+  layoutOnly?: boolean;
   fast?: boolean;
   inspect?: (i: number) => void;
   best?: string[];
@@ -84,7 +100,14 @@ export function Surface({
 }) {
   const me = g.seats[0];
   const count = g.seats.length;
-  const pools = g.pots.length ? g.pots : [{ amount: g.pot, winners: [] }];
+  // An unseen rewind still has a known opening layout. Avoid presenting
+  // opening balances, bets or actions as if they belong to the target step.
+  const board = layoutOnly ? [] : g.board;
+  const pools = layoutOnly
+    ? []
+    : g.pots.length
+      ? g.pots
+      : [{ amount: g.pot, winners: [] }];
   const winners = g.seats.filter((v) => v.won);
   return (
     <div className="table" data-hand={g.hand}>
@@ -110,9 +133,9 @@ export function Surface({
       </div>
       <div className="slots" role="group" aria-label="公共牌">
         {Array.from({ length: 5 }, (_, i) => (
-          <i key={i} className={g.board[i] ? "filled" : ""}>
-            {g.board[i] && (
-              <ImageCard code={g.board[i]} best={best.includes(g.board[i])} />
+          <i key={i} className={board[i] ? "filled" : ""}>
+            {board[i] && (
+              <ImageCard code={board[i]} best={best.includes(board[i])} />
             )}
           </i>
         ))}
@@ -121,27 +144,30 @@ export function Surface({
         <span>♠</span> RIVER CLUB
       </div>
       <div className="street">
-        {g.runout
-          ? (g.equity?.exact ? "精确权益" : "估算权益") +
-            " · " +
-            streets[g.street]
-          : settling
-            ? pool === undefined
-              ? "公开底牌"
-              : "分配底池"
-            : g.done
-              ? (g.show ? "摊牌结束" : "本手结束") +
-                (g.pots.length > 1 ? " · " + g.pots.length + " 个底池" : "")
-              : streets[g.street]}
+        {layoutOnly
+          ? ""
+          : g.runout
+            ? (g.equity?.exact ? "精确权益" : "估算权益") +
+              " · " +
+              streets[g.street]
+            : settling
+              ? pool === undefined
+                ? "公开底牌"
+                : "分配底池"
+              : g.done
+                ? (g.show ? "摊牌结束" : "本手结束") +
+                  (g.pots.length > 1 ? " · " + g.pots.length + " 个底池" : "")
+                : streets[g.street]}
       </div>
       {g.seats.map((v, i) => {
-        const turn = g.actor === i,
-          out = v.rank > 0,
+        const turn = !layoutOnly && g.actor === i,
+          out = !layoutOnly && v.rank > 0,
           absent = v.rank < 0,
+          hole = layoutOnly ? [] : v.hole,
           equity = g.equity?.shares[i];
         return (
           <Fragment key={i}>
-            {!!v.bet && !g.done && (
+            {!layoutOnly && !!v.bet && !g.done && (
               <div
                 className="wager"
                 data-bet={i}
@@ -157,7 +183,7 @@ export function Surface({
                 turn && "active",
                 absent ? "absent" : out ? "out" : v.folded && "fold",
                 i === 0 && "self",
-                v.won > 0 && "win",
+                !layoutOnly && v.won > 0 && "win",
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -165,12 +191,12 @@ export function Surface({
               data-seat={i}
             >
               {i > 0 && v.playing && (!v.folded || !!omni) && (
-                <div className={"backs " + (v.hole.length ? "shown" : "")}>
+                <div className={"backs " + (hole.length ? "shown" : "")}>
                   {[0, 1].map((k) => (
                     <ImageCard
                       key={k}
-                      code={v.hole[k]}
-                      best={!!v.won && best.includes(v.hole[k])}
+                      code={hole[k]}
+                      best={!!v.won && best.includes(hole[k])}
                     />
                   ))}
                 </div>
@@ -194,16 +220,18 @@ export function Surface({
                         aria-label={"查看 " + v.name + " 的详情"}
                         onClick={() => inspect?.(i)}
                       >
-                        <Info />
+                        {infoBadge}
                       </button>
                     ) : null}
                   </strong>
                   <b>
-                    {absent
-                      ? "未参与"
-                      : out
-                        ? "淘汰 · #" + v.rank
-                        : fmt(v.chips)}
+                    {layoutOnly
+                      ? "—"
+                      : absent
+                        ? "未参与"
+                        : out
+                          ? "淘汰 · #" + v.rank
+                          : fmt(v.chips)}
                   </b>
                 </div>
               </div>
@@ -214,7 +242,9 @@ export function Surface({
                   (v.won >= 10000000 && v.label.length > 2 ? " condensed" : "")
                 }
               >
-                {equity !== undefined ? (
+                {layoutOnly ? (
+                  "—"
+                ) : equity !== undefined ? (
                   <span
                     className="equity"
                     style={{ backgroundSize: equity * 100 + "% 100%" }}
@@ -244,7 +274,7 @@ export function Surface({
               {(i === g.sb || i === g.bb) && (
                 <i className="pos blind">{i === g.sb ? "SB" : "BB"}</i>
               )}
-              {!v.rank && v.chips > 0 && (
+              {!layoutOnly && !v.rank && v.chips > 0 && (
                 <Chips kind="stack" amount={v.chips} />
               )}
             </div>
@@ -257,22 +287,24 @@ export function Surface({
         ))}
       </div>
       <div className="status">
-        {settling && pool === undefined
-          ? "摊牌中…"
-          : g.done
-            ? winners.length > 1
-              ? winners.length + " 人分得筹码"
-              : winners.map((v) => v.name + " +" + fmt(v.won)).join(" · ") ||
-                "无人跟注 · 退回大盲"
-            : fast
-              ? "快速结算中…"
-              : g.actor === null
-                ? "摊牌"
-                : g.actor === 0
-                  ? inspect
-                    ? "请选择行动"
-                    : "你的行动点"
-                  : g.seats[g.actor].name + " 行动中"}
+        {layoutOnly
+          ? ""
+          : settling && pool === undefined
+            ? "摊牌中…"
+            : g.done
+              ? winners.length > 1
+                ? winners.length + " 人分得筹码"
+                : winners.map((v) => v.name + " +" + fmt(v.won)).join(" · ") ||
+                  "无人跟注 · 退回大盲"
+              : fast
+                ? "快速结算中…"
+                : g.actor === null
+                  ? "摊牌"
+                  : g.actor === 0
+                    ? inspect
+                      ? "请选择行动"
+                      : "你的行动点"
+                    : g.seats[g.actor].name + " 行动中"}
       </div>
       {children}
     </div>

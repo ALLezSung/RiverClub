@@ -282,6 +282,11 @@ def run(root, *, fresh=False, chromium=False):
                     check_audio(page)
                     if boot == 1:
                         click(page, "新游戏")
+                        assert page.get_by_label("参与人数").input_value() == "2"
+                        assert (
+                            page.get_by_label("电脑 1 风格").input_value() == "station"
+                        )
+                        click(page, "开始游戏")
                     else:
                         assert original is not None
                         assert page.request.get(URL + "/api/saves").json() == [original]

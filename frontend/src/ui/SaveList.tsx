@@ -7,13 +7,28 @@ import {
   useRef,
   useState,
 } from "react";
-import { FolderOpen, PencilLine, Play, Trash2 } from "lucide-react";
-import { type SaveSummary, type PlayFn, request, RequestError } from "../types";
+import {
+  ChevronRight,
+  FolderOpen,
+  PencilLine,
+  Play,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  type SaveSummary,
+  type Result,
+  type PlayFn,
+  request,
+  RequestError,
+} from "../types";
 import { IconButton } from "./IconButton";
 import { ModalLayer } from "./Dialog";
+import { PixelCup, Standings } from "./Standings";
 import "./saves.css";
 
 type Edit = { action: "rename" | "delete"; save: SaveSummary };
+type Selection = Edit | { action: "result"; save: SaveSummary };
 type Props = { busy: boolean; play: PlayFn };
 
 const dateTime = new Intl.DateTimeFormat("zh-CN", {
@@ -26,6 +41,71 @@ function savedAt(stamp: SaveSummary["stamp"]) {
   if (stamp === null) return "时间未知";
   const date = new Date(stamp);
   return Number.isFinite(date.getTime()) ? dateTime.format(date) : "时间未知";
+}
+
+function SavedResult({
+  save,
+  close,
+  refresh,
+}: {
+  save: SaveSummary;
+  close: () => void;
+  refresh: (message: string) => void;
+}) {
+  const [result, setResult] = useState<Result>();
+  const rank = result?.seats[0].rank ?? save.rank;
+  const [error, fail] = useState("");
+  const heading = useId();
+  useEffect(() => {
+    let active = true;
+    request<Result>(
+      `saves/${encodeURIComponent(save.id)}/result?revision=${save.revision}`,
+    )
+      .then((data) => {
+        if (active) setResult(data);
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        if (e instanceof RequestError && e.code === "save_conflict")
+          refresh(e.message);
+        else
+          fail(
+            e instanceof RequestError ? e.message : "结果读取失败，请重新打开",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [save, refresh]);
+  return (
+    <ModalLayer close={close}>
+      <article
+        role="dialog"
+        className="end saved-result"
+        aria-modal="true"
+        aria-labelledby={heading}
+      >
+        <h2 id={heading}>
+          {rank && <PixelCup rank={rank} />}
+          比赛结果
+          <IconButton title="关闭结果" onClick={close}>
+            <X />
+          </IconButton>
+        </h2>
+        {save.custom && <bdi>{save.title}</bdi>}
+        {result ? (
+          <Standings {...result} />
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          <p role="status">正在读取结果…</p>
+        )}
+        <button className="wide" onClick={close}>
+          返回存档列表
+        </button>
+      </article>
+    </ModalLayer>
+  );
 }
 
 // Keep the selected revision until confirmation, even if another window
@@ -164,33 +244,45 @@ const SaveRow = memo(function SaveRow({
   reload,
 }: Props & {
   save: SaveSummary;
-  edit: (edit: Edit) => void;
+  edit: (selection: Selection) => void;
   reload: () => void;
 }) {
   const meta = useId();
-  const { id, revision, title, stamp, custom, summary } = save;
+  const { id, revision, title, stamp, custom, summary, rank } = save;
   return (
     <li>
       <button
-        className="save-load"
-        aria-label="载入"
+        className={rank ? "save-load complete" : "save-load"}
+        aria-label={rank ? "查看结果" : "载入"}
         aria-describedby={meta}
         disabled={busy}
         onClick={async () => {
+          if (rank) {
+            edit({ action: "result", save });
+            return;
+          }
           if (!(await play("load", { id, revision }))) reload();
         }}
       >
+        {rank && <PixelCup rank={rank} />}
         <span id={meta}>
+          {rank && <strong>已完赛 · 第 {rank} 名</strong>}
           <b dir="auto">{title}</b>
           <small>
             <time>{savedAt(stamp)}</time>
             {custom && <span>{summary}</span>}
           </small>
         </span>
-        <span>
-          <Play fill="currentColor" />
-          载入
-        </span>
+        {rank ? (
+          <span>
+            查看结果 <ChevronRight />
+          </span>
+        ) : (
+          <span>
+            <Play fill="currentColor" />
+            载入
+          </span>
+        )}
       </button>
       <IconButton
         title="重命名"
@@ -216,7 +308,7 @@ const SaveRow = memo(function SaveRow({
 // every clickable row until we know which snapshots are still available.
 export function SaveList(props: Props) {
   const [rows, setRows] = useState<SaveSummary[]>();
-  const [edit, setEdit] = useState<Edit>();
+  const [edit, setEdit] = useState<Selection>();
   const [message, notify] = useState("");
   const [attempt, retry] = useState(0);
   const list = useRef<HTMLDivElement>(null);
@@ -268,22 +360,30 @@ export function SaveList(props: Props) {
           )
         )}
       </div>
-      {edit && (
-        <SaveEditor
-          edit={edit}
-          cancel={() => setEdit(undefined)}
+      {edit?.action === "result" ? (
+        <SavedResult
+          save={edit.save}
+          close={() => setEdit(undefined)}
           refresh={refresh}
-          changed={(row) => {
-            notify("");
-            setEdit(undefined);
-            setRows(
-              row
-                ? rows?.map((s) => (s.id === row.id ? row : s))
-                : rows?.filter((s) => s.id !== edit.save.id),
-            );
-            if (!row) list.current?.focus();
-          }}
         />
+      ) : (
+        edit && (
+          <SaveEditor
+            edit={edit}
+            cancel={() => setEdit(undefined)}
+            refresh={refresh}
+            changed={(row) => {
+              notify("");
+              setEdit(undefined);
+              setRows(
+                row
+                  ? rows?.map((s) => (s.id === row.id ? row : s))
+                  : rows?.filter((s) => s.id !== edit.save.id),
+              );
+              if (!row) list.current?.focus();
+            }}
+          />
+        )
       )}
     </>
   );

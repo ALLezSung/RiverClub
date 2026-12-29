@@ -1,0 +1,91 @@
+.slider {
+  --thumb: 18px;
+  /* A gradient stalls the first fractional thumb translation on some GPUs.
+     Two solid insets leave the same two-pixel groove in the 14px interior. */
+  --grip: #d88940;
+  --bevel:
+    inset 0 -3px var(--grip), inset 6px 0 var(--gold), inset -6px 0 var(--gold),
+    0 0 0 2px var(--ink);
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+}
+.slider-rail {
+  position: absolute;
+  inset-inline: calc(var(--thumb) / 2);
+  height: 8px;
+  background: #534279;
+  box-shadow:
+    0 0 0 2px #100b20,
+    0 2px 0 2px #352852;
+  pointer-events: none;
+}
+.slider-rail > span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  box-shadow: inset 0 -2px #d88940;
+}
+.slider input {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  transform: var(--thumb-shift, none);
+  width: var(--thumb);
+  height: 21px;
+  background: var(--grip);
+  border: 2px solid #fff1ab;
+  border-radius: 3px;
+  box-shadow: var(--bevel);
+}
+.slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  transform: var(--thumb-shift, none);
+  width: var(--thumb);
+  height: 21px;
+  background: var(--grip);
+  border: 2px solid #fff1ab;
+  border-radius: 3px;
+  box-shadow: var(--bevel);
+}
+.slider input:hover:enabled {
+  filter: brightness(1.08);
+}
+.slider input:active:enabled {
+  filter: brightness(1.18);
+}
+.slider input:disabled {
+  cursor: default;
+}
+.slider:has(input:disabled) .slider-rail {
+  opacity: 0.4;
+}
+@media (forced-colors: active) {
+  .slider {
+    --grip: ButtonFace;
+  }
+  .slider-rail {
+    outline: 1px solid CanvasText;
+  }
+  .slider-rail > span {
+    background: Highlight;
+  }
+  .slider input::-webkit-slider-thumb {
+    border-color: ButtonText;
+  }
+  .slider input::-moz-range-thumb {
+    border-color: ButtonText;
+  }
+}
