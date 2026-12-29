@@ -1,12 +1,11 @@
 .slider {
   --thumb: 18px;
-  --grip: linear-gradient(
-    90deg,
-    var(--gold) 43%,
-    #d88940 43% 57%,
-    var(--gold) 57%
-  );
-  --bevel: inset 0 -3px #d88940, 0 0 0 2px var(--ink);
+  /* A gradient stalls the first fractional thumb translation on some GPUs.
+     Two solid insets leave the same two-pixel groove in the 14px interior. */
+  --grip: #d88940;
+  --bevel:
+    inset 0 -3px var(--grip), inset 6px 0 var(--gold), inset -6px 0 var(--gold),
+    0 0 0 2px var(--ink);
   position: relative;
   display: grid;
   align-items: center;

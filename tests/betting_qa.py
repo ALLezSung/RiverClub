@@ -158,6 +158,18 @@ def run():
         for i, expected in enumerate([400, 450, 575, 700]):
             presets.nth(i).click()
             assert int(amount.input_value()) == expected
+        # POT projects the native thumb to a fractional offset. A gradient
+        # on that first move stalled the next frame on Edge. Check the paint
+        # and alignment directly, independent of the runner's refresh rate.
+        assert slider.evaluate("""el => {
+            const style = getComputedStyle(el)
+            const shift = new DOMMatrix(style.getPropertyValue('--thumb-shift')).m41
+            const rail = el.parentElement.querySelector('.slider-rail')
+            const ratio = (el.valueAsNumber - el.min) / (el.max - el.min)
+            const x = rail.getBoundingClientRect().width * ratio + shift
+            return shift > 0 && CSS.supports('color', style.getPropertyValue('--grip'))
+                && Math.abs(x - rail.firstElementChild.getBoundingClientRect().width) < .05
+        }""")
         check_pointer_switch(page, track, slider, amount)
         # The 100 BB stack has a 45 BB tick on its large-bet segment.
         # The high contrast outline must not change hit testing.
