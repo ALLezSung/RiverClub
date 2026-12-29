@@ -308,7 +308,7 @@ def queued_autosave(a, b, session):
     tab("存档")
     auto = a.get_by_role("switch", name="自动保存")
     auto.click()
-    a.get_by_text("自动保存已关闭", exact=True).wait_for()
+    a.locator('.save-options[aria-busy="false"] [aria-checked="false"]').wait_for()
     assert not session.autosave
     tab("效果")
     hold(a, "effects")
@@ -316,7 +316,7 @@ def queued_autosave(a, b, session):
     a.wait_for_function("!!syncQA.resume")
     tab("存档")
     auto.click()
-    a.get_by_text("正在同步存档设置…").wait_for()
+    a.locator('.save-options[aria-busy="true"] [aria-checked="true"]').wait_for()
     a.keyboard.press("Escape")
     click(a, "新游戏")
     a.get_by_text("正在同步存档设置…").wait_for()

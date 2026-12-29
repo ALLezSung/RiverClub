@@ -167,25 +167,14 @@ article.new-game {
   color: #ffdb92;
 }
 .save-options {
-  grid-auto-rows: auto;
-  grid-template-rows: repeat(2, minmax(4.4em, 1fr)) minmax(min-content, 3fr);
+  grid-auto-rows: 5em;
+  align-content: start;
 }
 .save-options .volume {
   grid-template-columns: max(4.2em, 15%) minmax(0, 1fr) 4em;
 }
 .save-options .volume:has(:disabled) {
   opacity: 0.55;
-}
-.save-options > div {
-  padding: 1em 1.4em;
-  line-height: 1.65;
-}
-.save-options h3 {
-  font-size: 1.1em;
-}
-.save-options p {
-  font-size: 1em;
-  margin: 0.6em 0 0;
 }
 /* The settings panel grows wider than a standard dialog on large displays. */
 @media (min-width: 1120px) {

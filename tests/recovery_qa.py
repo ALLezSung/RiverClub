@@ -158,10 +158,17 @@ def check_inspector(page, session, url):
     click(page, "加载存档")
     click(page, "载入")
     page.locator(".moves").wait_for()
-    page.locator(".all").click()
+    all_in = page.locator(".all")
+    all_in.click()
+    assert all_in.evaluate("el => el === document.activeElement")
+    assert all_in.get_attribute("aria-label") == "确认全下"
+    assert not page.get_by_role("alertdialog").count()
     page.keyboard.press("Shift+Tab")
-    assert page.evaluate("!!document.activeElement.closest('[role=alertdialog]')")
+    assert not page.get_by_role("button", name="确认全下").count()
+    assert page.evaluate("!!document.activeElement.closest('.bar')")
+    all_in.click()
     page.keyboard.press("Escape")
+    assert all_in.inner_text().startswith("All in")
     assert not session.game.done and session.game.actor == 0
 
     # The other window acts while our outgoing seat query is still queued.
@@ -195,9 +202,7 @@ def check_inspector(page, session, url):
     click(page, "显示隐藏信息")
     page.locator(".revealed:has-text('LAG')").wait_for()
     page.keyboard.press("Escape")
-    print(
-        "Non-preset blind, all-in confirmation, stale seat reply and modal focus passed."
-    )
+    print("Non-preset blind, inline all-in, stale seat reply and modal focus passed.")
 
 
 if __name__ == "__main__":

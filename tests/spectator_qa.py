@@ -74,6 +74,8 @@ def run():
         click(page, "跳过演出")
         page.locator(".end").wait_for()
         assert s.game.seats[0].rank == 6 and len(s.game.alive()) == 5
+        award = page.locator(".end h2 .pixel-cup").inner_html()
+        assert award and not page.locator(".end .ranking").count()
         click(page, "收藏本手")
         page.locator(".star.kept").wait_for()
         page.screenshot(path=QA / "elimination.png", animations="disabled")
@@ -97,6 +99,10 @@ def run():
         page.wait_for_timeout(240)
         click(page, "快速结算")
         page.locator(".end .ranking").first.wait_for()
+        assert page.locator(".end h2 .pixel-cup").inner_html() == award
+        ranks = page.locator(".end .ranking .pixel-cup")
+        assert ranks.count() == 6 and ranks.last.inner_html() == award
+        assert ranks.first.inner_html() != award
         page.wait_for_function("audioLog.loops.at(-1)[0]===288")
         assert s.cancelled.is_set() and len(s.calls) == 6
         assert len(s.local) > 0 and set(s.local) == {"hard"}
@@ -133,11 +139,14 @@ def run():
         row = page.locator(".save-load")
         row.get_by_text("已完赛 · 第 6 名").wait_for()
         assert row.locator(".pixel-cup").is_visible()
+        assert row.locator(".pixel-cup").inner_html() == award
         assert not page.get_by_role("button", name="载入").count()
         for _ in range(2):
             click(page, "查看结果")
             result = page.get_by_role("dialog", name="比赛结果")
             result.get_by_text("最终排名 #6").wait_for()
+            assert result.locator("h2 .pixel-cup").inner_html() == award
+            assert result.locator(".ranking .pixel-cup").last.inner_html() == award
             assert result.locator(".ranking").count() == 6
             assert result.locator(".ranking span").first.inner_text() == "#1"
             assert "你" in result.locator(".ranking").last.inner_text()

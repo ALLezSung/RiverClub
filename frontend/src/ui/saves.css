@@ -95,7 +95,7 @@ article.load {
 .complete small {
   color: #ead1d9;
 }
-.end .pixel-cup {
+.end h2 .pixel-cup {
   width: 1.65em;
   height: 1.65em;
 }
@@ -104,6 +104,18 @@ article.load {
   display: block;
   text-align: center;
   overflow-wrap: anywhere;
+}
+.end .ranking {
+  padding-block: 6px;
+}
+.ranking > span {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.ranking .pixel-cup {
+  width: 24px;
+  height: 24px;
 }
 .ranking:has(small:not(:empty)) {
   background: #3a2a55;

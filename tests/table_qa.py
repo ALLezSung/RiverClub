@@ -51,11 +51,28 @@ HEADER = """() => {
 }"""
 
 
+def press_edge(page, button):
+    """Releasing a held click near the top edge used to miss the moving button."""
+    initial = button.bounding_box()
+    button.hover()
+    page.mouse.move(initial["x"] + initial["width"] / 2, initial["y"] + 1.5)
+    page.mouse.down()
+    try:
+        assert button.evaluate(
+            """el => el.matches(':active') && getComputedStyle(el).transform === 'none'
+                && !el.getAnimations().length"""
+        )
+        assert button.bounding_box() == initial
+    finally:
+        page.mouse.up()
+
+
 def inspector(page):
     pending = []
     page.route("**/api/seats/5?*", pending.append, times=1)
     info = page.locator(".out .info")
-    info.click()
+    assert page.locator('.info svg[shape-rendering="crispEdges"]').count() == 7
+    press_edge(page, info)
     dialog = page.get_by_role("dialog")
     page.locator('.stats-list[aria-busy="true"]').wait_for()
     assert dialog.evaluate("el => getComputedStyle(el).animationName") == "none"
@@ -69,8 +86,41 @@ def inspector(page):
         "0.00 BB",
         "0.0%",
     ]
-    click(page, "显示隐藏信息")
+    # A slow reveal stays explicit, does not queue duplicate requests, and
+    # cannot steal focus or reveal another seat when its reply arrives late.
+    hidden = []
+    hidden_path = "**/api/seats/*?*hidden=true*"
+    page.route(hidden_path, hidden.append)
+    reveal = page.get_by_role("button", name="显示隐藏信息")
+    press_edge(page, reveal)
+    page.locator('.seat-info .wide[aria-busy="true"]').wait_for()
+    assert reveal.is_disabled() and dialog.bounding_box() == initial
+    page.keyboard.press("Enter")
+    close = page.get_by_label("关闭详情")
+    press_edge(page, close)
+    dialog.wait_for(state="detached")
+    assert info.evaluate("el => el===document.activeElement")
+    page.locator(".info").first.click()
+    page.locator('.stats-list[aria-busy="false"]').wait_for()
+    assert len(hidden) == 1
+    with page.expect_response(hidden_path) as old:
+        hidden[0].continue_()
+    assert set(old.value.json()) == {"mode", "style"}
+    assert not page.locator(".revealed").count()
+    assert close.evaluate("el => el===document.activeElement")
+    page.keyboard.press("Escape")
+    info.click()
+    page.locator('.stats-list[aria-busy="false"]').wait_for()
+    assert len(hidden) == 1 and reveal.is_enabled()
+    page.unroute(hidden_path)
+    page.route(hidden_path, lambda route: route.fulfill(status=503), times=1)
+    press_edge(page, reveal)
+    retry = page.get_by_role("button", name="读取失败，点击重试")
+    retry.wait_for()
+    assert dialog.bounding_box() == initial and not page.locator(".revealed").count()
+    press_edge(page, retry)
     page.locator(".revealed").wait_for()
+    assert close.evaluate("el => el===document.activeElement")
     assert dialog.bounding_box() == initial
     page.keyboard.press("Escape")
     dialog.wait_for(state="detached")

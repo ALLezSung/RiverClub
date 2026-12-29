@@ -1,6 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  Trophy,
   Star,
   ChevronsRight,
   Eye,
@@ -111,10 +110,7 @@ export function Table({
         )}
         {g.runout ? (
           <>
-            <strong>
-              提前摊牌 · {streets[g.street]} ·{" "}
-              {g.equity?.exact ? "精确" : "估算"}底池份额
-            </strong>
+            <strong>提前摊牌 · {streets[g.street]}</strong>
             <button
               disabled={busy}
               onClick={() => skipRunout(() => play("skip", { hand: g.hand }))}
@@ -132,7 +128,7 @@ export function Table({
         ) : g.over ? (
           <>
             <strong>
-              <Trophy /> {g.seats.find((v) => !v.rank)?.name} 获胜
+              <PixelCup rank={1} /> {g.seats.find((v) => !v.rank)?.name} 获胜
             </strong>
             <button
               onClick={() => {
@@ -241,7 +237,7 @@ export function Table({
         <ModalLayer close={() => hide(true)}>
           <article className="end" role="dialog" aria-modal="true">
             <h2>
-              <PixelCup />
+              <PixelCup rank={me.rank || 1} />
               {g.over ? "比赛结束" : "本局出局"}
               <IconButton title="关闭排名" onClick={() => hide(true)}>
                 <X />
@@ -281,15 +277,95 @@ export function Table({
   );
 }
 
+type Wager = "raise" | "allin";
+
 function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
   const l = g.legal,
     min = l.minimum || 0,
     max = l.maximum;
-  const [to, change] = useState(min),
-    [ask, confirm] = useState(false);
+  const [to, change] = useState(min);
+  const [armed, arm] = useState<Wager | null>(null);
+  const press = useRef<Wager | "space" | null>(null);
   const action = (a: string) =>
     play("act", { action: a, to: a === "raise" ? to : 0 });
   const inputOK = Number.isInteger(to) && to >= min && to <= max;
+  function cancel() {
+    press.current = null;
+    arm(null);
+  }
+  useEffect(() => {
+    if (busy) return cancel();
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", cancel);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", cancel);
+    };
+  }, [busy]);
+
+  // Confirm only on the same button, at this decision and amount.
+  function wager(source: Wager) {
+    const direct = source === "allin";
+    const confirming = armed === source;
+    const chips = fmt(g.seats[0].chips);
+    const label = direct ? "All in" : g.top ? "Raise" : "Bet";
+    return (
+      <button
+        className={direct ? "move all" : "move gold"}
+        disabled={busy || (!direct && !inputOK)}
+        data-confirming={confirming || undefined}
+        aria-label={confirming ? "确认全下" : undefined}
+        aria-description={
+          confirming ? `投入 ${chips} 筹码，Esc 取消` : undefined
+        }
+        onPointerDown={(e) => {
+          if (e.isPrimary && e.button === 0) press.current = source;
+        }}
+        onPointerCancel={cancel}
+        onMouseDown={(e) => {
+          // WebKit blurs even the same button on a second click or after Esc.
+          if (e.button === 0 && e.currentTarget === document.activeElement)
+            e.preventDefault();
+        }}
+        onBlur={() => {
+          // Moving to the other wager already started its pointer press.
+          if (press.current === source || press.current === "space") cancel();
+          else arm(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") cancel();
+          if (e.key === " " && !e.repeat) press.current = "space";
+          if (e.repeat && (e.key === "Enter" || e.key === " "))
+            e.preventDefault();
+        }}
+        onKeyUp={(e) => {
+          if (e.key === " " && press.current !== "space") e.preventDefault();
+        }}
+        onClick={(e) => {
+          // A held pointer must not confirm a later Enter press or submit
+          // a different amount. Keyboard and assistive clicks have detail 0.
+          if (e.detail > 0 && press.current !== source) return;
+          press.current = null;
+          if (!direct && to !== max) return action("raise");
+          if (confirming) {
+            arm(null);
+            return action("allin");
+          }
+          e.currentTarget.focus({ preventScroll: true });
+          arm(source);
+        }}
+      >
+        <span>{confirming ? "确认全下" : label}</span>
+        {direct ? (
+          <small>{chips}</small>
+        ) : (
+          <small className="raise-cost" data-limit={"投入 " + chips}>
+            {inputOK ? "投入 " + fmt(to - g.seats[0].bet) : "无效金额"}
+          </small>
+        )}
+      </button>
+    );
+  }
   return (
     <>
       <div className="moves">
@@ -331,51 +407,16 @@ function Controls({ g, play, busy }: { g: Game; play: PlayFn; busy: boolean }) {
             top={g.top}
             calledPot={g.pot + l.call}
             value={to}
-            change={change}
+            change={(value) => {
+              cancel();
+              change(value);
+            }}
             busy={busy}
           />
-          <button
-            className="gold move"
-            disabled={!inputOK || busy}
-            onClick={() => (to === max ? confirm(true) : action("raise"))}
-          >
-            {g.top ? "Raise" : "Bet"}
-            <small
-              className="raise-cost"
-              data-limit={"投入 " + fmt(g.seats[0].chips)}
-            >
-              {inputOK ? "投入 " + fmt(to - g.seats[0].bet) : "无效金额"}
-            </small>
-          </button>
+          {wager("raise")}
         </>
       )}
-      {l.allin && (
-        <button
-          disabled={busy}
-          className="move all"
-          onClick={() => confirm(true)}
-        >
-          All in<small>{fmt(g.seats[0].chips)}</small>
-        </button>
-      )}
-      {ask && (
-        <ModalLayer close={() => confirm(false)} busy={busy}>
-          <article role="alertdialog" aria-modal="true" aria-label="确定全下？">
-            <h2>确定全下？</h2>
-            <p>将投入剩余的 {fmt(g.seats[0].chips)} 筹码。</p>
-            <div className="buttons">
-              <button onClick={() => confirm(false)}>取消</button>
-              <button
-                disabled={busy}
-                className="red"
-                onClick={() => action("allin")}
-              >
-                确认全下
-              </button>
-            </div>
-          </article>
-        </ModalLayer>
-      )}
+      {l.allin && wager("allin")}
     </>
   );
 }

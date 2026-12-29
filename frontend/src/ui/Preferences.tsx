@@ -185,24 +185,13 @@ export function PreferencesTab({
   }
   if (tab === "存档")
     return (
-      <section className="options save-options">
+      <section className="options save-options" aria-busy={savePending}>
         <Toggle
           caption="自动保存"
           on={p.autosave}
           set={(autosave) => change({ autosave })}
         />
         {range("save_interval", "保存间隔")}
-        <div>
-          <h3 role="status">{saveFrequency(p, savePending)}</h3>
-          {p.autosave ? (
-            <p>按手数在结算后保存。你出局或比赛结束时，也会保存一次。</p>
-          ) : (
-            <p>对局中请手动保存。比赛结束时，仍会更新本场已有的存档。</p>
-          )}
-          <p>
-            自动和手动保存共用一份存档，保留自定义名称。完赛后可在「加载存档」查看最终排名。
-          </p>
-        </div>
       </section>
     );
   return (

@@ -72,8 +72,12 @@ def check_autosave(page, session):
     page.get_by_role("tab", name="存档").click()
     assert toggle.get_attribute("aria-checked") == "false"
     assert interval.is_disabled() and interval.input_value() == "5"
+    assert not page.locator(".save-options :is(h3, p)").count()
     toggle.click()
-    page.get_by_text("每 5 手自动保存", exact=True).wait_for()
+    page.locator('.save-options[aria-busy="false"] [aria-checked="true"]').wait_for()
+    assert interval.is_enabled() and interval.input_value() == "5"
+    assert page.locator(".save-options b").inner_text() == "5 手"
+    assert not page.locator(".save-options :is(h3, p)").count()
     page.wait_for_function(
         "async()=>(await(await fetch('/api/menu')).json()).effects.autosave"
     )
@@ -128,8 +132,27 @@ def run():
         def click(text):
             page.get_by_text(text, exact=True).first.click()
 
+        def entrance():
+            return page.get_by_role("dialog").evaluate("""el => {
+                const style = getComputedStyle(el)
+                const shade = getComputedStyle(el.closest('.shade'))
+                return [style.animationName, parseFloat(style.animationDuration),
+                        style.animationTimingFunction, shade.backdropFilter]
+            }""")
+
         page.wait_for_selector("nav button:enabled")
+        click("加载存档")
+        lobby = entrance()
+        assert lobby[0] == "reveal" and 0 < lobby[1] < 0.18
+        assert lobby[3] == "none"
+        page.keyboard.press("Escape")
+        page.locator(".shade").wait_for(state="detached")
+        click("玩家档案")
+        assert entrance() == lobby
+        page.keyboard.press("Escape")
+        page.locator(".shade").wait_for(state="detached")
         click("游戏设置")
+        assert entrance() == lobby
         assert not page.get_by_role("tab", name="游戏", exact=True).count()
         check_panels(page)
         check_autosave(page, session)
@@ -205,11 +228,20 @@ def run():
         page.get_by_label("关闭详情").click()
         page.get_by_role("button", name="游戏设置").click()
         page.get_by_role("tabpanel", name="效果").wait_for()
+        assert entrance() == lobby
         assert not page.get_by_role("tab", name="游戏", exact=True).count()
         page.get_by_role("tab", name="存档").click()
         assert page.get_by_label("保存间隔").input_value() == "5"
         page.keyboard.press("Escape")
         page.locator("article.settings").wait_for(state="detached")
+        click("行动记录")
+        assert entrance() == lobby
+        page.keyboard.press("Escape")
+        page.emulate_media(reduced_motion="reduce")
+        click("行动记录")
+        assert entrance()[0] == "none"
+        page.keyboard.press("Escape")
+        page.emulate_media(reduced_motion="no-preference")
         exit_game(page)
         menu(page)
         click("新游戏")

@@ -112,7 +112,7 @@ def run():
         presets = page.locator(".amount button")
         raise_button = page.locator(".move.gold")
         all_in = page.locator(".move.all")
-        dialog = page.get_by_role("alertdialog", name="确定全下？")
+        confirm = page.get_by_role("button", name="确认全下", exact=True)
         track = page.locator(".raise-adjust .slider-rail")
 
         def deal(stack, small=100, facing_raise=False):
@@ -184,12 +184,76 @@ def run():
         ]:
             slider.press(key)
             assert int(amount.input_value()) == expected
+        actions = []
+
+        def record_action(request):
+            if (
+                request.url.endswith("/api/play")
+                and request.post_data_json["op"] == "act"
+            ):
+                actions.append(request.post_data_json["action"])
+
+        page.on("request", record_action)
         for button in [raise_button, all_in]:
+            original = button.element_handle()
+            box = button.bounding_box()
             button.click()
-            expect(dialog).to_be_visible()
+            expect(confirm).to_be_focused()
+            assert confirm.evaluate("(el, original) => el === original", original)
+            assert confirm.bounding_box() == box
+            assert "20,000" in confirm.inner_text()
+            assert not page.locator(".shade").count()
             page.keyboard.press("Escape")
-            expect(dialog).to_be_hidden()
-            assert session.game.actor == 0
+            expect(confirm).to_have_count(0)
+            assert session.game.actor == 0 and not actions
+        # Switching buttons must not confirm the previous action. Nor may a
+        # held key, a background tab or changing the amount commit chips.
+        all_in.tap()
+        expect(all_in).to_have_accessible_name("确认全下")
+        page.screenshot(path=QA / "confirm-all-in.png", animations="disabled")
+        raise_button.tap()
+        expect(raise_button).to_have_accessible_name("确认全下")
+        expect(confirm).to_have_count(1)
+        amount.fill("9001")
+        expect(confirm).to_have_count(0)
+        all_in.focus()
+        page.keyboard.down("Enter")
+        page.keyboard.down("Enter")
+        page.keyboard.up("Enter")
+        expect(confirm).to_be_focused()
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        expect(confirm).to_have_count(0)
+        all_in.click()
+        page.keyboard.down("Space")
+        page.keyboard.press("Escape")
+        page.keyboard.up("Space")
+        expect(confirm).to_have_count(0)
+        # A pointer pressed before confirmation appeared cannot finish it.
+        all_in.focus()
+        all_in.hover()
+        page.mouse.down()
+        page.keyboard.press("Enter")
+        page.mouse.up()
+        expect(confirm).to_be_focused()
+        page.mouse.down()
+        page.keyboard.press("Escape")
+        page.mouse.up()
+        expect(confirm).to_have_count(0)
+        # Changing the target while the mouse is down must not turn a
+        # cancelled all-in into a regular raise on release.
+        slider.press("End")
+        raise_button.click()
+        page.mouse.down()
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("ArrowDown")
+        page.mouse.up()
+        expect(amount).to_have_value("19999")
+        expect(confirm).to_have_count(0)
+        all_in.click()
+        page.locator(".log").click()
+        expect(confirm).to_have_count(0)
+        page.keyboard.press("Escape")
+        assert not actions
         for invalid in ("", "399", "20001", "579.5"):
             amount.fill(invalid)
             assert raise_button.is_disabled()
@@ -210,6 +274,7 @@ def run():
             raise_button.click()
         assert action.value.ok
         assert session.game.events[-1] == [0, 0, "Raise", 9001]
+        assert actions == ["raise"]
 
         deal(19_753, facing_raise=True)
         assert int(amount.input_value()) == 642
@@ -251,14 +316,30 @@ def run():
         deal(400)
         assert slider.is_disabled()
         raise_button.click()
-        dialog.get_by_text("取消").click()
+        expect(raise_button).to_have_accessible_name("确认全下")
+        assert actions == ["raise"]
+        # WebKit's default mouse-down blurs a focused button even if it is
+        # the target. Reproduce the ordering in the normal Edge suite.
+        raise_button.evaluate("""button => {
+            document.addEventListener('mousedown', e => {
+                if (!e.defaultPrevented && button.contains(e.target)) button.blur()
+            }, {once: true})
+        }""")
+        with page.expect_response("**/api/play") as action:
+            raise_button.click()
+        assert action.value.ok
+        assert session.game.events[-1] == [0, 0, "All in", 400]
         deal(350)
         assert raise_button.count() == 0
-        all_in.click()
+        all_in.tap()
+        expect(all_in).to_have_accessible_name("确认全下")
+        assert actions == ["raise", "allin"]
+        page.route("**/api/play", inspect_busy, times=1)
         with page.expect_response("**/api/play") as action:
-            dialog.get_by_text("确认全下").click()
+            all_in.tap()
         assert action.value.ok
         assert session.game.events[-1] == [0, 0, "All in", 350]
+        assert actions == ["raise", "allin", "allin"]
         assert not errors, errors
         print("Betting presets, touch, snapping, exact input, busy and all-in passed")
 

@@ -141,6 +141,7 @@ def run():
         assert not page.locator(".filled").count()
         assert not page.locator(".win,.out").count()
         assert page.locator(".equity:visible").count() == 2
+        assert page.locator(".bar strong").inner_text() == "提前摊牌 · 翻牌前"
         snap("early-all-in")
         settings()
         toggle("装饰性特效")

@@ -5,6 +5,8 @@ import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
+from backend.poker.engine import Game
+
 from .edge import browser_game, start_game
 from .presentation_qa import HeadsUp
 from .sync_qa import click, exit_game, menu
@@ -190,6 +192,45 @@ def legacy_and_layout(page, store):
     menu(page)
 
 
+def rank_awards(page, store):
+    # Heads-up duels yield eight distinct places. A full-table shove ties six
+    # seats for third, so a badge chosen by row index would be wrong.
+    awards = {}
+    for limit, seed, hero in [(2, 7, 1), (8, 4, 2)]:
+        game = Game(dict(stack=1000, small=100, interval=2, bots=["normal"] * 7), seed)
+        while True:
+            while not game.done:
+                legal = game.legal()
+                if len(game.contenders()) > limit and legal["fold"]:
+                    game.act("fold")
+                else:
+                    game.act("allin" if legal["allin"] else "call")
+            if len(game.alive()) == 1:
+                break
+            game.start()
+        store.save(game, hero > 1)
+        click(page, "加载存档")
+        row = page.locator(".save-load.complete").first
+        row.get_by_text(f"已完赛 · 第 {hero} 名").wait_for()
+        badge = row.locator(".pixel-cup").inner_html()
+        row.click()
+        result = page.locator(".saved-result")
+        result.locator(".ranking").first.wait_for()
+        ranks = list(range(1, 9)) if limit == 2 else [1, 2] + [3] * 6
+        assert result.locator(".ranking span").all_inner_texts() == [
+            f"#{rank}" for rank in ranks
+        ]
+        icons = result.locator(".ranking .pixel-cup").evaluate_all(
+            "icons=>icons.map(svg=>svg.innerHTML)"
+        )
+        for rank, icon in zip(ranks, icons, strict=True):
+            assert icon and awards.setdefault(rank, icon) == icon
+        assert result.locator("h2 .pixel-cup").inner_html() == badge == awards[hero]
+        click(page, "返回存档列表")
+        close(page)
+    assert len(set(awards.values())) == 8
+
+
 def result_recovery():
     with browser_game(HeadsUp) as (s, browser, url):
         page = browser.new_page(viewport={"width": 1280, "height": 720})
@@ -252,6 +293,8 @@ def result_recovery():
         assert not page.locator(".saved-result").count()
         assert s.version == version and s.game is None
         assert s.store.journal.stats() == stats and not s.store.saves()
+        close(page)
+        rank_awards(page, s.store)
         assert not errors, errors
 
 

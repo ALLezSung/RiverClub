@@ -29,8 +29,8 @@ export function dismissLobby(close: () => void, decor: boolean) {
   };
 }
 
-// Keep Tab inside the topmost overlay, including a raised all-in confirmation
-// or a ranking dialog that appeared while the game settings were open.
+// Keep Tab inside the topmost overlay, e.g. a ranking dialog that
+// appeared while the game settings were open.
 export function ModalLayer({
   close,
   children,

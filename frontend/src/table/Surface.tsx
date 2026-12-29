@@ -1,5 +1,4 @@
 import { Fragment } from "react";
-import { Info } from "lucide-react";
 import { fmt, Game, streets } from "../types";
 import { avatar, ImageCard, Scene } from "./Scene";
 import { knockoutAvatar } from "./art";
@@ -8,6 +7,21 @@ import "./surface.css";
 
 const icons = Array.from({ length: 8 }, (_, i) => avatar(i));
 const knockedOut = knockoutAvatar();
+const infoBadge = (
+  <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+    <path fill="#17102d" d="M3 1h10v1h2v2h1v9h-1v2h-2v1H3v-1H1v-2H0V4h1V2h2z" />
+    <path
+      fill="#8871ad"
+      d="M3 1h10v1h1v1h1v10h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z"
+    />
+    <path
+      fill="currentColor"
+      d="M3 1h10v1h1v1h1v8h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z"
+    />
+    <path fill="#fff5ed" d="M3 1h10v1H3zM2 2h1v1H2z" />
+    <path fill="#24193b" d="M7 3h2v2H7zM5 6h4v4h2v1H5v-1h2V7H5z" />
+  </svg>
+);
 const spots: Record<number, number[][]> = {
   2: [[50, 4.5]],
   3: [
@@ -206,7 +220,7 @@ export function Surface({
                         aria-label={"查看 " + v.name + " 的详情"}
                         onClick={() => inspect?.(i)}
                       >
-                        <Info />
+                        {infoBadge}
                       </button>
                     ) : null}
                   </strong>

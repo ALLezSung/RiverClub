@@ -25,7 +25,8 @@ export function SeatInfo({
   const dismiss = useRef<HTMLButtonElement>(null);
   const path = "seats/" + index + "?epoch=" + s.version.split("-")[0];
   const [data, set] = useState<Numbers>();
-  const [identity, reveal] = useState<Identity>();
+  const [identity, reveal] = useState<Identity | "loading" | "failed">();
+  const pending = identity === "loading";
   const [error, fail] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +42,20 @@ export function SeatInfo({
       cancelled = true;
     };
   }, [path, s.revision]);
+  async function showHidden(button: HTMLButtonElement) {
+    if (pending) return;
+    reveal("loading");
+    try {
+      const profile = await request<Identity>(path + "&hidden=true");
+      // The user may have closed this dialog or opened another seat.
+      if (!button.isConnected) return;
+      if (button === document.activeElement)
+        dismiss.current?.focus({ preventScroll: true });
+      reveal(profile);
+    } catch {
+      if (button.isConnected) reveal("failed");
+    }
+  }
   return (
     <ModalLayer close={close}>
       <article
@@ -76,7 +91,7 @@ export function SeatInfo({
           </dd>
         </dl>
         {error && <p role="alert">无法读取当前席位</p>}
-        {identity ? (
+        {typeof identity === "object" ? (
           <div role="status" className="row revealed">
             <b>难度　{modes[identity.mode]}</b>
             <b>风格　{styles[identity.style]}</b>
@@ -84,20 +99,12 @@ export function SeatInfo({
         ) : (
           <button
             className="wide"
-            onClick={({ currentTarget }) => {
-              request<Identity>(path + "&hidden=true")
-                .then((profile) => {
-                  // The reveal button disappears. Keep focus in this dialog
-                  // unless the user has already moved somewhere else.
-                  if (currentTarget === document.activeElement)
-                    dismiss.current?.focus({ preventScroll: true });
-                  reveal(profile);
-                })
-                .catch(() => fail(true));
-            }}
+            aria-busy={pending}
+            aria-disabled={pending}
+            onClick={({ currentTarget }) => showHidden(currentTarget)}
           >
             <Eye />
-            显示隐藏信息
+            {identity === "failed" ? "读取失败，点击重试" : "显示隐藏信息"}
           </button>
         )}
       </article>

@@ -53,6 +53,7 @@ function SavedResult({
   refresh: (message: string) => void;
 }) {
   const [result, setResult] = useState<Result>();
+  const rank = result?.seats[0].rank ?? save.rank;
   const [error, fail] = useState("");
   const heading = useId();
   useEffect(() => {
@@ -85,7 +86,7 @@ function SavedResult({
         aria-labelledby={heading}
       >
         <h2 id={heading}>
-          <PixelCup />
+          {rank && <PixelCup rank={rank} />}
           比赛结果
           <IconButton title="关闭结果" onClick={close}>
             <X />
@@ -263,7 +264,7 @@ const SaveRow = memo(function SaveRow({
           if (!(await play("load", { id, revision }))) reload();
         }}
       >
-        {rank && <PixelCup />}
+        {rank && <PixelCup rank={rank} />}
         <span id={meta}>
           {rank && <strong>已完赛 · 第 {rank} 名</strong>}
           <b dir="auto">{title}</b>

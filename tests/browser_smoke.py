@@ -92,8 +92,9 @@ def exercise(page, session, url):
         elif page.locator(".amount").count():
             page.get_by_label("下注滑块").press("End")
             page.locator(".move.gold").click()
-            click("取消")
+            assert page.get_by_role("button", name="确认全下").is_visible()
             click("MIN")
+            assert not page.get_by_role("button", name="确认全下").count()
             assert page.locator(".move.gold").is_enabled()
             snap("actions")
             break
