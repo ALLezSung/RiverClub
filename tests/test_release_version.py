@@ -103,7 +103,12 @@ def test_public_document_links_and_source_boundaries():
             assert target.as_posix() in contents or any(
                 k.startswith(target.as_posix() + "/") for k in contents
             ), (name, url)
-    assert "AGENTS.md" in contents and "docs/CONTRIBUTING.md" in contents
+    assert {
+        "AGENTS.md",
+        "docs/CONTRIBUTING.md",
+        "docs/测试.md",
+        "docs/发行.md",
+    } <= contents.keys()
     for key in contents:
         assert not key.startswith(
             (".archive/", ".backup/", ".review/", "assets/masters/", "data/")
