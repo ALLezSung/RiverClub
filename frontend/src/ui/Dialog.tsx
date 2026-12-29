@@ -126,7 +126,7 @@ export function Dialog({
 }: {
   title: string;
   icon: ReactNode;
-  kind: "settings" | "model" | "load" | "exit";
+  kind: "settings" | "new-game" | "model" | "load" | "exit";
   busy?: boolean;
   close: () => void;
   children: ReactNode;
@@ -138,7 +138,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={kind}
+        className={kind === "new-game" ? "settings new-game" : kind}
       >
         <h2 id={id}>
           {icon}

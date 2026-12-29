@@ -1,14 +1,16 @@
 River Club 是一款原创像素风单机德州扑克游戏。开一桌 2–8 人淘汰赛，与不同风格的电脑对手交手，赛后用起手牌热力图和逐步复盘回顾每个决定。默认玩法可以完全离线运行。
 
-![River Club 八人桌河牌圈](https://raw.githubusercontent.com/ALLezSung/RiverClub/v0.2.2/docs/screenshots/river-1920.png)
+![River Club 八人桌河牌圈](https://raw.githubusercontent.com/ALLezSung/RiverClub/v0.2.3/docs/screenshots/river-1920.png)
 
 ## 这一版有什么变化
 
-- **一场比赛，一条进度。** 首次保存会创建存档，之后保存会更新同一条。载入旧档继续打也一样。另开新游戏不会覆盖上一场。
-- **存档可以改名和删除了。** 默认名称跟随手数和盲注，自定义名称会保留。删除前会显示要删除的存档，收藏与统计不受影响。
-- **菜单操作更跟手。** 设置、档案和存档共用连续的夜景。分页和列表减少了等待，音量拖动即时试听。牌桌和复盘仍然使用静态背景。
+- **开局前选好对手。** 点「新游戏」就能调整上一次的配置。摇一次骰子，直接看到每位电脑的难度和打法。满意后点「开始游戏」。
+- **每手结束自动保存。** 可在「游戏设置 → 存档」调整间隔或关闭。手动保存和自动保存共用一份进度，自己取的名字会保留。
+- **完赛后留下奖杯。** 在「加载存档」看自己的名次，点「查看结果」回看全桌排名。出局后还能回来继续观战或快速结算。
+- **深码下注更好调。** 滑块给常用金额留出更多空间，大额下注仍可直接拖到右侧。保留大盲吸附、快捷金额和全下确认。
+- **复盘不再逐步闪屏。** 自动播放、前后翻看和拖动进度时保持牌桌稳定。切回个人视角会立即收起隐藏底牌。
 
-![载入、重命名和删除存档](https://raw.githubusercontent.com/ALLezSung/RiverClub/v0.2.2/docs/screenshots/saves.png)
+![继续比赛或查看完赛结果](https://raw.githubusercontent.com/ALLezSung/RiverClub/v0.2.3/docs/screenshots/saves.png)
 
 ## 下载与启动
 
@@ -16,9 +18,9 @@ River Club 是一款原创像素风单机德州扑克游戏。开一桌 2–8 �
 
 | 你的电脑 | 玩家下载 | 完整解压后双击 |
 | --- | --- | --- |
-| Windows 64 位 | [Windows x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.2/River-Club-v0.2.2-Windows-x64.zip) | `Start.bat` |
-| Mac · Apple 芯片 | [macOS arm64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.2/River-Club-v0.2.2-macOS-arm64.zip) | `Start.command` |
-| Mac · Intel 处理器 | [macOS x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.2/River-Club-v0.2.2-macOS-x64.zip) | `Start.command` |
+| Windows 64 位 | [Windows x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-Windows-x64.zip) | `Start.bat` |
+| Mac · Apple 芯片 | [macOS arm64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-macOS-arm64.zip) | `Start.command` |
+| Mac · Intel 处理器 | [macOS x64](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-macOS-x64.zip) | `Start.command` |
 
 解压到可写文件夹，双击启动并保留终端窗口。如果浏览器未自动打开，请访问 [本机牌桌](http://127.0.0.1:8765/)。推荐使用桌面浏览器，内容区至少 1280 × 720。
 
@@ -26,7 +28,7 @@ River Club 是一款原创像素风单机德州扑克游戏。开一桌 2–8 �
 
 ## 保存、升级和退出
 
-点击「保存游戏」，若 AI 正在思考，请等到「已保存当前牌局」。退出时在启动窗口按 `Ctrl+C`，仅关网页不会停止服务。
+一手中途想退出，请点击「保存游戏」并等到「已保存当前牌局」。关闭自动保存后，只有本场已有的存档会在整场结束时自动更新。退出时在启动窗口按 `Ctrl+C`，仅关网页不会停止服务。
 
 升级前先停止旧版，备份启动文件旁的整个 `data/`，将副本放到新版启动文件旁。存档和档案都在 `data/river.db`。保留备份，勿公开数据或同时运行两个版本。只想回看某一手，结算时点「收藏本手」即可。
 
@@ -34,9 +36,9 @@ River Club 是一款原创像素风单机德州扑克游戏。开一桌 2–8 �
 
 ## 校验与源码
 
-下载 [SHA-256 清单](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.2/River-Club-v0.2.2-SHA256.txt)，将命令输出与对应文件的 64 位摘要核对。请把文件名替换为实际下载的 ZIP 名称。
+下载 [SHA-256 清单](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-SHA256.txt)，将命令输出与对应文件的 64 位摘要核对。请把文件名替换为实际下载的 ZIP 名称。
 
-- Windows PowerShell　`Get-FileHash -Algorithm SHA256 .\River-Club-v0.2.2-Windows-x64.zip`
-- macOS 终端　`shasum -a 256 River-Club-v0.2.2-macOS-arm64.zip`
+- Windows PowerShell　`Get-FileHash -Algorithm SHA256 .\River-Club-v0.2.3-Windows-x64.zip`
+- macOS 终端　`shasum -a 256 River-Club-v0.2.3-macOS-arm64.zip`
 
-开发者请优先使用[独立构建验证过的源码包](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.2/River-Club-v0.2.2-source.zip)，参阅[贡献指南](https://github.com/ALLezSung/RiverClub/blob/v0.2.2/CONTRIBUTING.md)。GitHub 自动生成的 Source code 也包含运行所需素材。重制音乐需要另行克隆仓库获取母带。
+开发者请优先使用[独立构建验证过的源码包](https://github.com/ALLezSung/RiverClub/releases/download/v0.2.3/River-Club-v0.2.3-source.zip)，参阅[贡献指南](https://github.com/ALLezSung/RiverClub/blob/v0.2.3/docs/CONTRIBUTING.md)。GitHub 自动生成的 Source code 也包含运行所需素材。重制音乐需要另行克隆仓库获取母带。

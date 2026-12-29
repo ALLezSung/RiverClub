@@ -4,7 +4,7 @@ from backend.poker.engine import Game
 from backend.poker.session import Session
 from backend.poker.tournament import Progress
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .performance_qa import click, leave, passive
 from .presentation_qa import MONITOR
 from .scenarios import royal_table
@@ -80,7 +80,7 @@ WATCH = """() => {
 
 
 def river(page, session, skip):
-    click(page, "新游戏")
+    start_game(page)
     page.locator(".scene canvas").wait_for()
     page.evaluate(WATCH)
     page.locator(".moves .mint").click()
@@ -109,7 +109,7 @@ def river(page, session, skip):
 
 def split_and_reconnect(page, session, url):
     session.case = "split"
-    click(page, "新游戏")
+    start_game(page)
     page.locator(".bar .all").click()
     click(page, "确认全下")
     page.locator(".pot.awarding[data-pool='0']").wait_for()
@@ -132,7 +132,7 @@ def split_and_reconnect(page, session, url):
 
 def short_call(page, session):
     session.case = "refund"
-    click(page, "新游戏")
+    start_game(page)
     page.locator(".bar .all").click()
     click(page, "确认全下")
     page.locator(".rail .all-in:visible").wait_for()
@@ -147,7 +147,7 @@ def short_call(page, session):
 
 def forced_blinds(page, session):
     session.case = "blinds"
-    click(page, "新游戏")
+    start_game(page)
     page.locator(".result").wait_for()
     page.evaluate("audioLog.hits.length = 0")
     click(page, "下一手")

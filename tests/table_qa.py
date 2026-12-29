@@ -5,7 +5,7 @@ from backend.poker.session import Session
 from backend.poker.tournament import Progress
 
 from .chips_qa import TRACK
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .performance_qa import click, leave, passive
 from .visual_qa import MEASURE
 from .workspace import QA, SIZES
@@ -108,7 +108,7 @@ def run():
         page.wait_for_function(
             "!!document.querySelector('.sky canvas').style.transform"
         )
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".scene canvas").wait_for()
         page.evaluate("document.fonts.ready")
         assert page.locator(".hud .metric small").all_inner_texts() == [

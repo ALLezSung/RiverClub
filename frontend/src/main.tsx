@@ -18,7 +18,7 @@ import { CardInk, ImageCard, Sky } from "./table/Scene";
 import { SaveList } from "./ui/SaveList";
 import { IconButton } from "./ui/IconButton";
 import { Dialog, dismissLobby } from "./ui/Dialog";
-import { SettingsDialog } from "./ui/SettingsDialog";
+import { NewGameDialog, SettingsDialog } from "./ui/SettingsDialog";
 import { Table } from "./table/Table";
 import type { Saved } from "./career/data";
 import { Career } from "./career/Career";
@@ -40,6 +40,7 @@ declare const __RIVER_VERSION__: string;
 function App() {
   const [panel, open] = useState<
     | ""
+    | "new"
     | "settings"
     | "career"
     | { review: Saved }
@@ -51,7 +52,7 @@ function App() {
   // A replay replaces the dialog. Keep the original trigger across remounts.
   const trigger = useRef<HTMLButtonElement | null>(null);
   const enter =
-    (name: "career" | "settings" | "load") =>
+    (name: "new" | "career" | "settings" | "load") =>
     (event: React.MouseEvent<HTMLButtonElement>) => {
       trigger.current = event.currentTarget;
       open(name);
@@ -65,7 +66,7 @@ function App() {
   const close = () => open("");
   const dismiss = () => dismissLobby(close, prefs.decor);
   const openSettings = () => open("settings");
-  const { prefs, receive, change } = usePreferences(fail);
+  const { prefs, savePending, receive, change } = usePreferences(fail);
   const sound = !prefs.muted;
   const audioButton = (
     <IconButton
@@ -88,7 +89,15 @@ function App() {
   function fail(e: unknown) {
     notify(e instanceof Error ? e.message : "连接失败");
   }
-  const { s, online, busy, play } = useSession(close, receive, fail, notify);
+  const { s, online, pending, busy, play } = useSession(
+    () => {
+      close();
+      notify("");
+    },
+    receive,
+    fail,
+    notify,
+  );
   useEffect(() => {
     const changed = () => fullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", changed);
@@ -202,13 +211,17 @@ function App() {
                   <button
                     className="gold big"
                     disabled={busy}
-                    onClick={() => play("new")}
+                    onClick={enter("new")}
                   >
                     <Play fill="currentColor" />
                     新游戏
                     <ChevronRight />
                   </button>
-                  <button className="big" onClick={enter("load")}>
+                  <button
+                    className="big"
+                    disabled={busy || savePending}
+                    onClick={enter("load")}
+                  >
                     <FolderOpen />
                     加载存档
                     <ChevronRight />
@@ -249,7 +262,12 @@ function App() {
                     <SlidersHorizontal />
                   </IconButton>
                   <IconButton
-                    title="保存游戏"
+                    title={
+                      s.saved_hand
+                        ? `保存游戏 · 上次保存于第 ${s.saved_hand} 手`
+                        : "保存游戏"
+                    }
+                    aria-label="保存游戏"
                     disabled={busy || s.saving || (s.fast && !g.over)}
                     onClick={() => play("save")}
                   >
@@ -271,7 +289,11 @@ function App() {
                 s={s}
                 play={play}
                 busy={busy}
-                returnMenu={() => play("menu")}
+                returnMenu={() =>
+                  s.save_error || !s.saved_current
+                    ? open({ exit: { version: s.version, hand: g.hand } })
+                    : play("menu")
+                }
               />
             </>
           )}
@@ -282,21 +304,26 @@ function App() {
               watch={(item) => open(item ? { review: item } : "career")}
             />
           )}
-          {panel === "settings" && (
-            <SettingsDialog
-              inGame={!!g}
+          {!g && panel === "new" && (
+            <NewGameDialog
               close={dismiss}
-              {...{ prefs, change, fail, notify }}
+              {...{ prefs, savePending, play, pending, busy, fail, notify }}
             />
           )}
-          {panel === "load" && (
+          {panel === "settings" && (
+            <SettingsDialog
+              close={dismiss}
+              {...{ prefs, savePending, change }}
+            />
+          )}
+          {!g && panel === "load" && (
             <Dialog
               kind="load"
               title="加载存档"
               icon={<FolderOpen />}
               close={dismiss}
             >
-              <SaveList busy={busy} play={play} />
+              <SaveList busy={busy || savePending} play={play} />
             </Dialog>
           )}
           {typeof panel === "object" && "exit" in panel && (
@@ -306,6 +333,7 @@ function App() {
               icon={<House />}
               close={close}
             >
+              {s?.saved_hand && <p>上次保存于第 {s.saved_hand} 手。</p>}
               <p>离开后，未保存的进度将丢失。</p>
               <div className="buttons">
                 <button onClick={close}>继续游戏</button>
@@ -322,13 +350,13 @@ function App() {
               </div>
             </Dialog>
           )}
-          {(!online || toast || s?.saving) && (
+          {(!online || toast || s?.saving || s?.save_error) && (
             <div className="toast" role="status">
               {!online
                 ? "连接中断，正在重连…"
                 : s?.saving
                   ? "等待 AI 行动后保存…"
-                  : toast}
+                  : s?.save_error || toast}
             </div>
           )}
         </CardInk.Provider>

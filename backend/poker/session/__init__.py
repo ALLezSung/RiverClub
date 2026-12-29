@@ -46,6 +46,11 @@ class Session:
         self.clients = set()
         self.game = None
         self.slot = None
+        self.saved_position = None
+        self.save_error = ""
+        self.auto_blocked = False
+        self.autosave = True
+        self.save_interval = 1
         self.task = None
         self.pending = None
         self.revision = 0
@@ -64,6 +69,15 @@ class Session:
     def version(self):
         return f"{self.epoch}-{self.revision}"
 
+    def _position(self):
+        # The decision sequence is append-only within one hand. Reveals and
+        # favorites do not change what would be restored by loading the slot.
+        return self.game.hand, len(self.game.events), self.spectate
+
+    @property
+    def saved_hand(self):
+        return self.saved_position[0] if self.saved_position else None
+
     def state(self):
         return dict(
             instance=self.instance,
@@ -74,6 +88,13 @@ class Session:
             starred=self.starred,
             fast=self.fast,
             saving=bool(self.pending),
+            saved_hand=self.saved_hand if self.feed.reveal is None else None,
+            saved_current=(
+                self.feed.reveal is None
+                and self.saved_position is not None
+                and self.saved_position == self._position()
+            ),
+            save_error=self.save_error if self.feed.reveal is None else "",
             notice=self.notice,
         )
 
@@ -128,6 +149,9 @@ class Session:
             self.task.cancel()
         self.game, self.spectate, self.fast = g, spectate, False
         self.slot = slot
+        self.saved_position = self._position() if slot else None
+        self.save_error = ""
+        self.auto_blocked = False
         self.epoch = secrets.token_hex(8)
         self.notice = ""
         self.feed = HandFeed()
@@ -147,7 +171,8 @@ class Session:
         # are visible until the accounting transaction has succeeded.
         feed = HandFeed()
         cues = feed.commit(g, before, self.progress.records, self.fast)
-        if g.done and self.progress.closed < g.hand:
+        settled = g.done and self.progress.closed < g.hand
+        if settled:
             hand = Result.from_game(g)
             if hand:
                 try:
@@ -165,7 +190,7 @@ class Session:
             self.progress.finish(g)
         self.feed = feed
         self.runout_start = self.revision + 1 if feed.reveal is not None else None
-        self.finish_pending()
+        self._save_after_action(settled)
         self.report(cues)
 
     @contextmanager
@@ -251,13 +276,24 @@ class Session:
         if op == "new":
             config = draw_settings(cmd["settings"], secrets.choice)
             game = Game(config, secrets.randbits(128))
-            self.store.settings(cmd["settings"], implicit=True)
+            self.store.settings(
+                cmd["settings"],
+                expected=cmd.get("settings_version"),
+                implicit="settings_version" not in cmd,
+            )
             self.replace(game, new=True)
             return
         if op == "load":
             snapshot, slot = self.store.slots.open(cmd["id"], cmd.get("revision"))
             self.replace(*snapshot, slot=slot)
             return
+        if op == "menu" and self.save_error:
+            # Save errors are withheld during a runout. Reveal the result
+            # before accepting a decision to abandon an unsaved hand.
+            if self.feed.reveal is not None:
+                op = "skip"
+            elif cmd.get("version") != self.version:
+                raise ValueError(self.save_error)
         if op == "menu":
             self.replace()
             return
@@ -319,29 +355,71 @@ class Session:
             self.pending = PendingSave(version)
             self.report()
             return await self.pending.wait(version, self.version)
+        previous, saved = self.save_error, self.saved_position
         try:
             return self._persist()
-        except SaveConflict:
-            # Discard same-version retries. Only a fresh request may create a slot.
-            self.report()
-            raise
+        finally:
+            # Invalidate same-version retries on conflict. Ordinary saves
+            # keep the current revision and never replay a presentation.
+            if self.save_error != previous:
+                self.report()
+            elif (
+                self.saved_position != saved
+                and self.feed.reveal is None
+                and self.clients
+            ):
+                # Update other windows without changing the decision or
+                # replaying the latest animation.
+                self.broadcast(self.state())
 
-    def _persist(self):
+    def _persist(self, *, automatic=False):
         # Bind only after commit, including when the HTTP caller disconnected
         # while a model turn was pending.
         try:
             self.slot = self.store.slots.write(
                 self.game, self.spectate, self.progress, slot=self.slot
             )
-        except SaveConflict:
-            self.slot = None
-            raise
-        return self.slot.id
+        except SaveConflict as exc:
+            self.slot = self.saved_position = None
+            self.auto_blocked = True
+            self.save_error = str(exc)
+            if not automatic:
+                raise
+        except Exception:
+            # A save failure cannot undo a hand already in the journal.
+            self.save_error = (
+                "自动保存失败，请手动保存" if automatic else "保存失败，请重试"
+            )
+            if not automatic:
+                raise
+        else:
+            self.saved_position = self._position()
+            self.auto_blocked = False
+            self.save_error = ""
+            return self.slot.id
 
-    def finish_pending(self):
+    def _save_after_action(self, settled):
         if self.pending:
+            # Share the model's committed decision with all waiting callers
+            # and the interval save. Never write a second time on failure.
             waiting, self.pending = self.pending, None
             waiting.persist(self._persist)
+            return
+        if not settled or self.auto_blocked:
+            return
+        g = self.game
+        if len(g.alive()) == 1:
+            # Finish an existing slot even when periodic saves are off.
+            due = self.autosave or self.slot is not None
+        else:
+            knocked_out = g.seats[0].rank and not self.spectate
+            due = (
+                self.autosave
+                and not self.fast
+                and (knocked_out or g.hand % self.save_interval == 0)
+            )
+        if due:
+            self._persist(automatic=True)
 
     async def bot(self):
         g = self.game

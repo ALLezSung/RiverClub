@@ -5,7 +5,7 @@ import json
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .workspace import QA
 
 
@@ -117,7 +117,7 @@ def run():
         page.get_by_title("开启音效").click()
         page.wait_for_function("audioLog.loops.length===1")
         check_audio(page)
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail .flight")
         settings()
         toggle("装饰性特效")
@@ -173,7 +173,7 @@ def run():
         assert session.progress.records[0].hands == 1
         assert not page.locator(".rail>*").count()
         page.locator(".end .wide").click()
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail:empty")
         shove()
         initial = session.game.snapshot()
@@ -194,7 +194,7 @@ def run():
         page.locator(".end .wide").click()
         page.route("**/audio/*", lambda route: route.abort())
         page.reload()
-        click("新游戏")
+        start_game(page)
         page.wait_for_selector(".rail:empty")
         shove()
         click("跳过演出")

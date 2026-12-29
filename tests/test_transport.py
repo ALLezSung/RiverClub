@@ -33,7 +33,9 @@ def test_latest_save_list_is_fresh_even_on_equal_timestamps(tmp_path, monkeypatc
             assert rows == (await client.get("/api/menu")).json()["saves"]
             assert [v["id"] for v in rows] == saved[::-1]
             assert all(
-                set(v) == {"id", "stamp", "title", "summary", "custom", "revision"}
+                set(v)
+                == {"id", "stamp", "title", "summary", "custom", "revision", "rank"}
+                and v["rank"] is None
                 for v in rows
             )
             assert all(v["title"] == v["summary"] and not v["custom"] for v in rows)

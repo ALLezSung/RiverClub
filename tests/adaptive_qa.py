@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .performance_qa import TRACK, PerfTable, click, leave
 from .presentation_qa import MONITOR
 
@@ -59,7 +59,7 @@ def run():
             ";".join("(" + body + ")()" for body in (MONITOR, TRACK, THROTTLE))
         )
         page.goto(url)
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".app.limited.shake").wait_for()
         page.locator(".rail:empty").wait_for()
         assert not page.locator(".night-air").count()

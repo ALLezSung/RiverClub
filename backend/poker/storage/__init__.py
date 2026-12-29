@@ -87,9 +87,7 @@ class Store:
             if config is None or config == previous:
                 return previous
             if expected is not None and expected != settings_version(previous):
-                raise SettingsConflict(
-                    "另一窗口已修改游戏设置，请关闭并重新打开设置后再保存"
-                )
+                raise SettingsConflict("另一窗口已修改比赛配置，请重新打开新游戏")
             db.execute(
                 "insert or replace into preferences values(1,?)",
                 (json.dumps(config),),

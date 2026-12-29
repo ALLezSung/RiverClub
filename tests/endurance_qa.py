@@ -13,7 +13,7 @@ from backend.poker.engine import Game
 from backend.poker.engine.settings import STYLES
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .performance_qa import click, leave
 from .presentation_qa import MONITOR
 from .workspace import QA
@@ -95,7 +95,7 @@ class LongSession(Session):
 
 
 def play(page, hands):
-    click(page, "新游戏")
+    start_game(page)
     # Returning an ElementHandle for each canvas pins detached tables until
     # the automation context closes. Locator waits do not keep such handles.
     page.locator(".scene canvas").wait_for()

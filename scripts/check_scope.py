@@ -90,6 +90,10 @@ def impact(path):
         item = path.removeprefix("frontend/src/")
         if item in ("ui/SaveList.tsx", "ui/saves.css"):
             return "L2", ("saves",)
+        if item == "ui/Standings.tsx":
+            return "L2", ("saves", "table")
+        if item in ("ui/Slider.tsx", "ui/slider.css"):
+            return "L3", ("settings", "career", "table", "media")
         if item in ("ui/Settings.tsx", "ui/SettingsDialog.tsx", "ui/prefs.css"):
             return "L2", ("settings",)
         if item == "ui/Preferences.tsx":

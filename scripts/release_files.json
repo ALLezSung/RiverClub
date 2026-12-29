@@ -143,8 +143,11 @@
     "frontend/src/ui/SaveList.tsx",
     "frontend/src/ui/Settings.tsx",
     "frontend/src/ui/SettingsDialog.tsx",
+    "frontend/src/ui/Slider.tsx",
+    "frontend/src/ui/Standings.tsx",
     "frontend/src/ui/prefs.css",
     "frontend/src/ui/saves.css",
+    "frontend/src/ui/slider.css",
     "frontend/src/useSession.ts",
     "frontend/tsconfig.json",
     "frontend/vite.config.ts"

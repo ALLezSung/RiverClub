@@ -10,7 +10,7 @@ import sys
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .presentation_qa import MONITOR
 from .scenarios import royal_table
 from .workspace import QA
@@ -193,7 +193,7 @@ def run(shots=False):
         page.add_init_script("(" + MONITOR + ")();(" + TRACK + ")()")
         page.goto(url)
         page.locator("nav button:enabled").first.wait_for()
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".scene canvas").wait_for()
         page.locator(".rail:empty").wait_for()
         page.wait_for_function("qaAudio.state==='running'&&audioLog.loops.length")
@@ -222,7 +222,7 @@ def run(shots=False):
         leave(page)
         session.royal = True
         page.evaluate("begin()")
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".scene canvas").wait_for()
         page.locator(".rail:empty").wait_for()
         page.wait_for_timeout(380)

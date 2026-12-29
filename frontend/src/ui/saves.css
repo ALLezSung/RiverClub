@@ -73,6 +73,48 @@ article.load {
 .save-load svg {
   width: 1em;
 }
+.saves .save-load.complete {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  background: #462b48;
+  border-color: #d6995c;
+  box-shadow:
+    inset 0 -4px #291936,
+    0 3px #100b20;
+  column-gap: 0.9em;
+}
+.complete .pixel-cup {
+  width: 2.75em;
+  height: 2.75em;
+}
+.complete strong {
+  display: block;
+  font-size: 0.92em;
+  color: #ffcf72;
+  margin-bottom: 0.18em;
+}
+.complete small {
+  color: #ead1d9;
+}
+.end .pixel-cup {
+  width: 1.65em;
+  height: 1.65em;
+}
+.result-heading,
+.saved-result bdi {
+  display: block;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ranking:has(small:not(:empty)) {
+  background: #3a2a55;
+  color: #ffd376;
+  font-weight: bold;
+}
+.ranking small {
+  text-align: right;
+  font: 1em var(--silk);
+  color: #ffce63;
+}
 .saves [role="status"] {
   display: grid;
   place-items: center;
@@ -120,6 +162,15 @@ article.load {
   .save-load time {
     order: 1;
     padding-right: 4.1em;
+  }
+  .complete .pixel-cup {
+    float: left;
+    margin-right: 0.6em;
+    width: 2.2em;
+    height: 2.2em;
+  }
+  .complete time {
+    padding-right: 5.7em;
   }
   .save-load > span:last-child {
     position: absolute;

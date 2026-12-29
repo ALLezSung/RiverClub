@@ -12,6 +12,7 @@ import {
 import { ModalLayer } from "../ui/Dialog";
 import { RaiseAmount } from "./RaiseAmount";
 import { IconButton } from "../ui/IconButton";
+import { PixelCup, Standings } from "../ui/Standings";
 import { SeatInfo } from "./SeatInfo";
 import { Game, State, fmt, streets } from "../types";
 import type { PlayFn } from "../types";
@@ -240,29 +241,13 @@ export function Table({
         <ModalLayer close={() => hide(true)}>
           <article className="end" role="dialog" aria-modal="true">
             <h2>
-              <Trophy />
+              <PixelCup />
               {g.over ? "比赛结束" : "本局出局"}
               <IconButton title="关闭排名" onClick={() => hide(true)}>
                 <X />
               </IconButton>
             </h2>
-            <center>
-              <h1>{!me.rank ? "你赢得了冠军！" : "最终排名 #" + me.rank}</h1>
-              <p>
-                第 {g.hand} 手 · {g.seats.length} 人桌
-              </p>
-            </center>
-            {g.over &&
-              g.seats
-                .slice()
-                .sort((a, b) => a.rank - b.rank)
-                .map((v) => (
-                  <div className="ranking" key={v.name}>
-                    <span>#{v.rank || 1}</span>
-                    {v.name}
-                    <small>{v.name === "你" ? "YOU" : ""}</small>
-                  </div>
-                ))}
+            <Standings hand={g.hand} seats={g.seats} final={g.over} />
             {isOut && (
               <div className="buttons">
                 <button onClick={() => play("watch")}>
@@ -276,6 +261,15 @@ export function Table({
               </div>
             )}
             {star}
+            {(s.save_error || !s.saved_current) && (
+              <button
+                className="wide"
+                disabled={busy || s.saving}
+                onClick={() => play("save")}
+              >
+                手动保存
+              </button>
+            )}
             <button className="wide" onClick={returnMenu}>
               <House />
               返回主菜单

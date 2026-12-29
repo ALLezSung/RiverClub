@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Settings2, SlidersHorizontal } from "lucide-react";
+import { Play, Settings2, SlidersHorizontal } from "lucide-react";
 import {
   type Effects,
   type GamePreferences,
+  type PlayFn,
   type Setting,
   request,
 } from "../types";
 import { Dialog } from "./Dialog";
-import { PreferencesTab } from "./Preferences";
+import { PreferencesTab, saveFrequency } from "./Preferences";
 import { Settings } from "./Settings";
 
 const initial: Setting = {
@@ -18,48 +19,86 @@ const initial: Setting = {
   styles: Array(5).fill("random"),
 };
 const blank = { name: "", url: "", model: "", key: "" };
-const tabs = ["游戏", "效果", "音效"];
+const tabs = ["效果", "音效", "存档"] as const;
 
 type Feedback = {
   close: () => void;
   notify: (message: string) => void;
   fail: (error: unknown) => void;
 };
-type Props = Feedback & {
-  inGame: boolean;
-  prefs: Effects;
-  change: (patch: Partial<Effects>) => void;
-};
 
-// This dialog owns one editable snapshot. Loading effects in the middle
-// of a hand never loads the saved list of model names or server URLs.
 export function SettingsDialog({
-  inGame,
   prefs,
+  savePending,
   change,
+  close,
+}: {
+  prefs: Effects;
+  savePending: boolean;
+  change: (patch: Partial<Effects>, dragging?: boolean) => void;
+  close: () => void;
+}) {
+  const [tab, switchTab] = useState<(typeof tabs)[number]>("效果");
+  return (
+    <Dialog
+      kind="settings"
+      icon={<SlidersHorizontal />}
+      title="游戏设置"
+      close={close}
+    >
+      <div role="tablist" className="tabs" aria-label="游戏设置">
+        {tabs.map((name) => (
+          <button
+            key={name}
+            role="tab"
+            aria-selected={tab === name}
+            onClick={() => switchTab(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div
+        key={tab}
+        className="settings-panel"
+        role="tabpanel"
+        aria-label={tab}
+      >
+        <PreferencesTab
+          tab={tab}
+          p={prefs}
+          change={change}
+          savePending={savePending}
+        />
+      </div>
+    </Dialog>
+  );
+}
+
+// Only opening a new tournament requests model metadata. Commit the selected
+// preferences and start with the same version-checked command.
+export function NewGameDialog({
+  prefs,
+  savePending,
+  play,
+  pending,
+  busy,
   close,
   notify,
   fail,
-}: Props) {
-  const [tab, switchTab] = useState(inGame ? 1 : 0);
+}: Feedback & {
+  prefs: Effects;
+  savePending: boolean;
+  play: PlayFn;
+  pending: boolean;
+  busy: boolean;
+}) {
   const [server, load] = useState<GamePreferences>();
   const [config, edit] = useState(initial);
   const [failed, setFailed] = useState(false);
-  const [model, showModel] = useState(false);
-  const [busy, wait] = useState(false);
-  const active = useRef(true);
+  const [attempt, retry] = useState(0);
+  const [model, showModel] = useState<{ seat?: number }>();
   useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-
-  // Once requested, finish loading the editable snapshot even if the
-  // player switches tabs. Keep in-game sound/effects independent of it.
-  const [wantGame, requestGame] = useState(!inGame);
-  useEffect(() => {
-    if (!wantGame || server) return;
     let cancelled = false;
     setFailed(false);
     request<GamePreferences>("settings")
@@ -74,91 +113,67 @@ export function SettingsDialog({
     return () => {
       cancelled = true;
     };
-  }, [wantGame, server]);
-
-  async function saveSettings() {
-    if (!server || busy) return;
-    wait(true);
-    try {
-      await request<Setting>(
-        "settings?expected=" + server.settings_version,
-        config,
-      );
-      if (active.current) {
-        close();
-        notify("初始设置已保存");
-      }
-    } catch (e) {
-      if (active.current) fail(e);
-    } finally {
-      wait(false);
-    }
-  }
+  }, [attempt]);
 
   if (model && server)
     return (
       <ModelDialog
         {...{ fail, notify }}
-        close={() => showModel(false)}
+        close={() => showModel(undefined)}
         saved={(profile) => {
           load({ ...server, profiles: [...server.profiles, profile] });
-          showModel(false);
+          if (model.seat !== undefined)
+            edit({
+              ...config,
+              bots: config.bots.map((mode, i) =>
+                i === model.seat ? "ai:" + profile.id : mode,
+              ),
+            });
+          showModel(undefined);
         }}
       />
     );
   return (
     <Dialog
-      kind="settings"
-      icon={<SlidersHorizontal />}
-      title="游戏设置"
-      busy={busy}
+      kind="new-game"
+      icon={<Play fill="currentColor" />}
+      title="新游戏"
+      busy={pending}
       close={close}
     >
-      <div role="tablist" className="tabs" aria-label="游戏设置">
-        {tabs.map((name, i) => (
-          <button
-            key={name}
-            role="tab"
-            aria-selected={tab === i}
-            disabled={busy}
-            onClick={() => {
-              if (!i) requestGame(true);
-              switchTab(i);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div
-        key={tab}
-        className="settings-panel"
-        role="tabpanel"
-        aria-label={tabs[tab]}
-        inert={busy}
-      >
-        {tab ? (
-          <PreferencesTab sound={tab === 2} p={prefs} change={change} />
-        ) : server ? (
+      <div className="settings-panel" inert={pending}>
+        {server ? (
           <>
             <Settings
               {...{ config, edit }}
-              addModel={() => showModel(true)}
+              addModel={(seat) => showModel({ seat })}
               profiles={server.profiles}
             />
             <div className="buttons">
-              {inGame && <small>比赛设置将在下一场新游戏中生效。</small>}
+              <small role="status">{saveFrequency(prefs, savePending)}</small>
               <button onClick={() => edit(initial)}>恢复默认</button>
-              <button onClick={saveSettings} className="gold">
-                <Check />
-                保存设置
+              <button
+                className="gold"
+                disabled={busy || savePending}
+                onClick={() =>
+                  play("new", {
+                    settings: config,
+                    settings_version: server.settings_version,
+                  })
+                }
+              >
+                <Play fill="currentColor" />
+                开始游戏
               </button>
             </div>
           </>
-        ) : (
-          <p role="status">
-            {failed ? "设置读取失败，请重新打开" : "正在读取设置…"}
+        ) : failed ? (
+          <p role="alert">
+            配置读取失败{" "}
+            <button onClick={() => retry((n) => n + 1)}>重试</button>
           </p>
+        ) : (
+          <p role="status">正在读取配置…</p>
         )}
       </div>
     </Dialog>
@@ -217,7 +232,7 @@ function ModelDialog({
       busy={busy}
       close={close}
     >
-      <p>OpenAI 兼容协议 · 仅发送当前席位可见的信息</p>
+      <p>兼容 OpenAI 协议</p>
       {(["name", "url", "model", "key"] as const).map((k, i) => (
         <label key={k}>
           {["配置名称", "Base URL", "Model ID", "API Key"][i]}
@@ -238,7 +253,6 @@ function ModelDialog({
           />
         </label>
       ))}
-      <small>仅填写受信任的地址。测试连接会发送一次模型请求。</small>
       <div className="buttons">
         <button disabled={busy} onClick={() => saveProfile(true)}>
           测试连接

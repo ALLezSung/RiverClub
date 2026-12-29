@@ -21,6 +21,7 @@ def test_docs_do_not_build_or_open_a_browser():
     ("path", "test", "suite"),
     [
         ("frontend/src/ui/saves.css", "saves", "saves_qa"),
+        ("frontend/src/ui/Standings.tsx", "saves", "table_qa"),
         ("frontend/src/ui/SettingsDialog.tsx", "transport", "settings_qa"),
         ("frontend/src/ui/Preferences.tsx", "media", "sound_qa"),
         ("frontend/src/career/History.tsx", "career", "replay_sync_qa"),
@@ -68,6 +69,15 @@ def test_mixed_changes_combine_modules_and_raise_the_minimum():
             "sound_qa",
         } <= set(plan.suites)
         assert plan.policies == ("v2",) and not plan.audit
+
+
+@pytest.mark.parametrize("item", ["Slider.tsx", "slider.css"])
+def test_shared_slider_includes_all_consumers(item):
+    plan = select({"frontend/src/ui/" + item})
+    assert plan.level == "L3"
+    assert {"settings_qa", "betting_qa", "replay_sync_qa", "sound_qa"} <= set(
+        plan.suites
+    )
 
 
 @pytest.mark.parametrize(

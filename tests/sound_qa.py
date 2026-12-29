@@ -3,7 +3,7 @@
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 
 
 class SoundSession(Session):
@@ -92,7 +92,7 @@ def run():
             page.wait_for_function("probe.music.at(-1)===427")
 
         def deal():
-            click("新游戏")
+            start_game(page)
             page.wait_for_function("probe.music.at(-1)===686")
             page.locator(".rail:empty").wait_for()
             page.wait_for_timeout(85)

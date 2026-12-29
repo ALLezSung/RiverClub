@@ -7,7 +7,7 @@ from backend.poker.analysis.review import review
 from backend.poker.engine import Game
 from backend.poker.session import Session
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .presentation_qa import MONITOR
 from .sync_qa import click
 from .workspace import QA
@@ -66,7 +66,7 @@ def run():
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.goto(url)
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".rail:empty").wait_for()
         page.locator(".bar .all").click()
         click(page, "确认全下")
@@ -79,6 +79,18 @@ def run():
         page.screenshot(path=QA / "elimination.png", animations="disabled")
         initial = s.store.journal.stats()
         assert initial["totals"]["hands"] == initial["totals"]["finished"] == 1
+        # The player is out, but the remaining table is still resumable.
+        (knockout,) = s.store.saves()
+        assert knockout["rank"] is None
+        click(page.locator(".end"), "返回主菜单")
+        click(page, "加载存档")
+        click(page, "重命名")
+        page.get_by_role("textbox", name="存档名称").fill("六人挑战赛")
+        click(page, "确认重命名")
+        page.locator(".save-load").get_by_text("六人挑战赛").wait_for()
+        click(page, "载入")
+        page.locator(".end .star.kept").wait_for()
+        assert s.store.journal.stats() == initial
         click(page, "继续观战")
         assert s.entered.wait(7)
         assert len(s.calls) == 6
@@ -113,6 +125,29 @@ def run():
         assert not first["advice"] or first["advice"]["option"] is None
         assert review(final, first["steps"] - 1, True)["net"] == 0
         assert s.store.journal.stats() == initial
+        (completed,) = s.store.saves()
+        assert completed["id"] == knockout["id"] and completed["rank"] == 6
+        assert completed["title"] == "六人挑战赛"
+        version = s.version
+        click(page, "加载存档")
+        row = page.locator(".save-load")
+        row.get_by_text("已完赛 · 第 6 名").wait_for()
+        assert row.locator(".pixel-cup").is_visible()
+        assert not page.get_by_role("button", name="载入").count()
+        for _ in range(2):
+            click(page, "查看结果")
+            result = page.get_by_role("dialog", name="比赛结果")
+            result.get_by_text("最终排名 #6").wait_for()
+            assert result.locator(".ranking").count() == 6
+            assert result.locator(".ranking span").first.inner_text() == "#1"
+            assert "你" in result.locator(".ranking").last.inner_text()
+            page.keyboard.press("Escape")
+            result.wait_for(state="detached")
+            assert row.evaluate("b=>b===document.activeElement")
+            assert s.game is None and s.version == version
+            assert s.store.saves() == [completed]
+            assert s.store.journal.stats() == initial
+            assert s.store.journal.recent()["items"] == stars
         assert not errors, errors
         print(
             "Elimination, watch, cancellation, fast settlement, final star OK.",

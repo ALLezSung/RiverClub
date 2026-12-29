@@ -16,6 +16,11 @@ from backend.poker.storage import Store
 from .workspace import temporary_directory
 
 
+def start_game(page):
+    page.get_by_role("button", name="新游戏", exact=True).click()
+    page.get_by_role("button", name="开始游戏", exact=True).click()
+
+
 @contextmanager
 def browser_game(factory=Session, *args, **kwargs):
     with temporary_directory() as temp, socket.socket() as listener:

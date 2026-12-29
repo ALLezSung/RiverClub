@@ -1,7 +1,10 @@
 import { createContext, useEffect, useRef, useState } from "react";
 import { request, Effects, EffectFrame } from "../types";
+import { Slider } from "./Slider";
 
 export const defaults: Effects = {
+  autosave: true,
+  save_interval: 1,
   ink: "classic",
   speed: 1,
   decor: true,
@@ -21,6 +24,7 @@ const fields = Object.keys(defaults) as (keyof Effects)[];
 // local fields still waiting for acknowledgement, never a stale full form.
 export function usePreferences(fail: (e: unknown) => void) {
   const [prefs, set] = useState(defaults);
+  const [savePending, markPending] = useState(true);
   const server = useRef<EffectFrame | null>(null);
   const inFlight = useRef<Partial<Effects> | null>(null);
   const queued = useRef<Partial<Effects>>({});
@@ -35,6 +39,14 @@ export function usePreferences(fail: (e: unknown) => void) {
     // WebSocket and POST can acknowledge the same optimistic state.
     set((prev) =>
       fields.every((key) => prev[key] === next[key]) ? prev : next,
+    );
+    // Audio and display edits can be previewed locally. The service owns
+    // the actual save schedule, including a change queued behind a slider.
+    markPending(
+      !server.current ||
+        [inFlight.current, queued.current].some(
+          (p) => p && ("autosave" in p || "save_interval" in p),
+        ),
     );
   }
   function receive(frame: EffectFrame, live = false) {
@@ -59,8 +71,10 @@ export function usePreferences(fail: (e: unknown) => void) {
       const patch = queued.current;
       inFlight.current = patch;
       queued.current = {};
+      const instance = server.current?.instance;
       const frame = await request<EffectFrame>(
-        "effects?snapshot=true",
+        "effects?snapshot=true" +
+          (instance ? "&instance=" + encodeURIComponent(instance) : ""),
         patch,
       ).catch((error: unknown) => {
         if (inFlight.current === patch) fail(error);
@@ -93,7 +107,7 @@ export function usePreferences(fail: (e: unknown) => void) {
       timer.current = window.setTimeout(flush, 100);
     } else void flush();
   };
-  return { prefs, change, receive };
+  return { prefs, savePending, change, receive };
 }
 
 function Toggle({
@@ -120,49 +134,85 @@ function Toggle({
     </label>
   );
 }
+export function saveFrequency(p: Effects, pending: boolean) {
+  if (pending) return "正在同步存档设置…";
+  if (!p.autosave) return "自动保存已关闭";
+  return p.save_interval === 1
+    ? "每手自动保存"
+    : `每 ${p.save_interval} 手自动保存`;
+}
+
 export function PreferencesTab({
-  sound,
+  tab,
   p,
   change,
+  savePending,
 }: {
-  sound: boolean;
+  tab: "效果" | "音效" | "存档";
   p: Effects;
   change: Change;
+  savePending: boolean;
 }) {
+  function range(
+    k: "master" | "music" | "game" | "ui" | "save_interval",
+    text: string,
+  ) {
+    const interval = k === "save_interval";
+    return (
+      <label className="option volume" key={k}>
+        {text}
+        <Slider
+          aria-label={text}
+          min={interval ? 1 : 0}
+          max={100}
+          step={1}
+          disabled={interval && !p.autosave}
+          value={p[k]}
+          aria-valuetext={p[k] + (interval ? " 手" : "%")}
+          onChange={(e) =>
+            change({ [k]: +e.target.value }, e.currentTarget.matches(":active"))
+          }
+          onPointerUp={() => change({})}
+          onPointerCancel={() => change({})}
+          onBlur={() => change({})}
+        />
+        <b>
+          {p[k]}
+          {interval ? " 手" : "%"}
+        </b>
+      </label>
+    );
+  }
+  if (tab === "存档")
+    return (
+      <section className="options save-options">
+        <Toggle
+          caption="自动保存"
+          on={p.autosave}
+          set={(autosave) => change({ autosave })}
+        />
+        {range("save_interval", "保存间隔")}
+        <div>
+          <h3 role="status">{saveFrequency(p, savePending)}</h3>
+          {p.autosave ? (
+            <p>按手数在结算后保存。你出局或比赛结束时，也会保存一次。</p>
+          ) : (
+            <p>对局中请手动保存。比赛结束时，仍会更新本场已有的存档。</p>
+          )}
+          <p>
+            自动和手动保存共用一份存档，保留自定义名称。完赛后可在「加载存档」查看最终排名。
+          </p>
+        </div>
+      </section>
+    );
   return (
     <section className="options">
-      {sound ? (
+      {tab === "音效" ? (
         <>
-          {(
-            [
-              ["master", "主音量"],
-              ["music", "背景音乐"],
-              ["game", "游戏音效"],
-              ["ui", "UI 音效"],
-            ] as const
-          ).map(([k, text]) => (
-            <label className="option volume" key={k}>
-              {text}
-              <input
-                aria-label={text}
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={p[k]}
-                onChange={(e) =>
-                  change(
-                    { [k]: +e.target.value },
-                    e.currentTarget.matches(":active"),
-                  )
-                }
-                onPointerUp={() => change({})}
-                onPointerCancel={() => change({})}
-                onBlur={() => change({})}
-              />
-              <b>{p[k]}%</b>
-            </label>
-          ))}
+          {range("master", "主音量")}
+          {range("music", "背景音乐")}
+          {range("game", "游戏音效")}
+          {range("ui", "UI 音效")}
           <Toggle
             caption="全部静音"
             on={p.muted}

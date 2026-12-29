@@ -7,6 +7,10 @@ article.settings {
   height: min(92dvh, 41.5em, 100dvh - 30px);
   padding: 1.3em 1.75em;
 }
+article.new-game {
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(92dvh, 38em, 100dvh - 30px);
+}
 .settings h2 {
   margin-bottom: 0.65em;
   padding-bottom: 0.55em;
@@ -158,13 +162,30 @@ article.settings {
   display: grid;
   grid-template-columns: max(4.2em, 15%) minmax(0, 1fr) 3.2em;
 }
-.volume input {
-  margin: 0;
-  cursor: pointer;
-}
 .volume b {
   text-align: right;
   color: #ffdb92;
+}
+.save-options {
+  grid-auto-rows: auto;
+  grid-template-rows: repeat(2, minmax(4.4em, 1fr)) minmax(min-content, 3fr);
+}
+.save-options .volume {
+  grid-template-columns: max(4.2em, 15%) minmax(0, 1fr) 4em;
+}
+.save-options .volume:has(:disabled) {
+  opacity: 0.55;
+}
+.save-options > div {
+  padding: 1em 1.4em;
+  line-height: 1.65;
+}
+.save-options h3 {
+  font-size: 1.1em;
+}
+.save-options p {
+  font-size: 1em;
+  margin: 0.6em 0 0;
 }
 /* The settings panel grows wider than a standard dialog on large displays. */
 @media (min-width: 1120px) {

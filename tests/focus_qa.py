@@ -1,6 +1,6 @@
 """Guard audible focus, in-flight skips and live reduced-motion changes in Edge."""
 
-from .edge import browser_game
+from .edge import browser_game, start_game
 from .presentation_qa import MONITOR, HeadsUp
 from .sync_qa import WIRE, click, hold, release
 
@@ -35,7 +35,7 @@ def run():
         page.wait_for_function("soundCtx.state==='suspended'")
         assert page.evaluate("!document.hidden")
         muted = page.evaluate("audioLog.hits.length")
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".rail:empty").wait_for()
         page.wait_for_timeout(360)
         assert page.evaluate("audioLog.hits.length") == muted
@@ -74,7 +74,7 @@ def run():
         # are active. Playwright's clock delivers a steady 16 ms frame cadence
         # even on a busy GPU. adaptive_qa covers the slow-frame path separately.
         page.clock.install()
-        click(page, "新游戏")
+        start_game(page)
         page.locator(".rail:empty").wait_for()
         page.locator(".bar .all").click()
         click(page, "确认全下")

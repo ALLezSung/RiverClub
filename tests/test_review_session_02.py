@@ -220,6 +220,53 @@ def test_stale_settings_cannot_restore_an_old_model_choice(tmp_path):
     asyncio.run(exercise())
 
 
+def test_new_game_commits_only_the_validated_current_draft(tmp_path, monkeypatch):
+    async def exercise():
+        store = Store(tmp_path / "preferences.db")
+        session = Session(store)
+        async with client_for(session) as client:
+            draft = (await client.get("/api/settings")).json()
+            version = session.version
+            payload = dict(
+                op="new",
+                settings=CONFIG,
+                version=version,
+                settings_version=draft["settings_version"],
+            )
+            for invalid in (None, False, [], 17):
+                reply = await client.post(
+                    "/api/play", json=dict(payload, settings_version=invalid)
+                )
+                assert reply.status_code == 400
+            assert session.game is None and store.settings() is None
+            changed = dict(CONFIG, stack=9000)
+            store.settings(changed)
+            assert (await client.post("/api/play", json=payload)).status_code == 409
+            assert store.settings() == changed and session.game is None
+            assert session.version == version
+
+            fresh = (await client.get("/api/settings")).json()
+            payload["settings_version"] = fresh["settings_version"]
+
+            def unavailable(*args, **kwargs):
+                raise sqlite3.OperationalError("private")
+
+            with monkeypatch.context() as failed:
+                failed.setattr(store, "settings", unavailable)
+                reply = await client.post("/api/play", json=payload)
+                assert reply.status_code == 503 and "private" not in reply.text
+            assert session.version == version and session.game is None
+            assert store.settings() == changed
+            assert (await client.post("/api/play", json=payload)).status_code == 200
+            game = session.game
+            assert game.settings == store.settings() == CONFIG
+            assert (await client.post("/api/play", json=payload)).status_code == 400
+            assert session.game is game and store.settings() == CONFIG
+            session.replace()
+
+    asyncio.run(exercise())
+
+
 @pytest.mark.parametrize(
     "url",
     [
