@@ -7,11 +7,16 @@ import {
 } from "react";
 import { Star, Pencil, Check, X, Play, Trash2 } from "lucide-react";
 import { request, RequestError } from "../types";
-import { ModalLayer } from "../ui/Dialog";
 import { ImageCard } from "../table/Scene";
 import { errorText, Saved, bb } from "./data";
 type Page = { items: Saved[]; more: boolean; unavailable?: number };
-export type HistoryPosition = { row: number; id?: string; top?: number };
+type Edit = { item: Saved; action: "rename" | "delete" };
+export type HistoryPosition = {
+  row: number;
+  id?: string;
+  top?: number;
+  control?: Edit["action"];
+};
 export function History({
   watch,
   offset,
@@ -24,11 +29,10 @@ export function History({
   position: RefObject<HistoryPosition | undefined>;
 }) {
   const [list, store] = useState<Page>();
-  const [editing, edit] = useState("");
+  const [editing, edit] = useState<Edit>();
   const [text, change] = useState("");
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
-  const [selected, select] = useState<Saved>();
   const [refresh, reload] = useState(0);
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -60,8 +64,12 @@ export function History({
     const saved = position.current;
     const section = root.current;
     if (!list || !saved || !section || busy) return;
-    const rows =
-      section.querySelectorAll<HTMLButtonElement>(".saved-hand .gold");
+    const selector = saved.control
+      ? "[data-action=" + saved.control + "]"
+      : ".gold";
+    const rows = section.querySelectorAll<HTMLButtonElement>(
+      ".saved-hand " + selector,
+    );
     const index = list.items.findIndex((item) => item.id === saved.id);
     const target =
       rows[index < 0 ? Math.min(saved.row, rows.length - 1) : index];
@@ -70,9 +78,10 @@ export function History({
     (target ?? section).focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
     position.current = undefined;
-  }, [list, busy, position]);
-  async function update(item: Saved, action: "rename" | "delete") {
-    if (!list || busy) return;
+  }, [list, busy, position, editing]);
+  async function update() {
+    if (!list || busy || !editing) return;
+    const { item, action } = editing;
     wait(true);
     fail("");
     const title = text.trim();
@@ -85,7 +94,7 @@ export function History({
       if (action === "delete") {
         // Refill this page from the next one, preserving unreadable rows.
         if (root.current) position.current = { row: list.items.indexOf(item) };
-        select(undefined);
+        edit(undefined);
         reload((n) => n + 1);
         return;
       }
@@ -95,15 +104,14 @@ export function History({
           v.id === item.id ? { ...v, title, revision: result.revision } : v,
         ),
       });
-      edit("");
+      edit(undefined);
     } catch (e) {
       if (!(e instanceof RequestError) || e.code === "favorite_conflict") {
         // A lost reply may already have committed. Never resend the edit.
         fail(
           e instanceof RequestError ? e.message : "操作未确认，请核对收藏列表",
         );
-        select(undefined);
-        edit("");
+        edit(undefined);
         reload((n) => n + 1);
         return;
       }
@@ -112,12 +120,27 @@ export function History({
     wait(false);
   }
   function cancel() {
-    select(undefined);
+    if (!editing || busy || !list) return;
+    position.current = {
+      row: list.items.indexOf(editing.item),
+      control: editing.action,
+    };
+    edit(undefined);
     fail("");
   }
   return (
-    <section className="favorites" ref={root} tabIndex={-1}>
-      {!selected && error && <p role="alert">{error}</p>}
+    <section
+      className="favorites"
+      ref={root}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (!editing || e.key !== "Escape" || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+      }}
+    >
+      {editing?.action !== "delete" && error && <p role="alert">{error}</p>}
       {!list && error && (
         <button
           onClick={() => {
@@ -151,11 +174,11 @@ export function History({
               <ImageCard key={c} code={c} />
             ))}
           </div>
-          {editing === v.id ? (
+          {editing?.item === v && editing.action === "rename" ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void update(v, "rename");
+                void update();
               }}
             >
               <input
@@ -177,7 +200,7 @@ export function History({
                 type="button"
                 aria-label="取消改名"
                 disabled={busy}
-                onClick={() => edit("")}
+                onClick={cancel}
               >
                 <X />
               </button>
@@ -186,50 +209,93 @@ export function History({
             <>
               <div className="saved-title">
                 <strong title={v.title}>{v.title}</strong>
-                <small>
-                  {v.stamp === null
-                    ? "时间未知"
-                    : new Date(v.stamp).toLocaleDateString("zh-CN")}
-                  　{v.size} 人桌 · 第 {v.number} 手 · {bb(v.net)}
-                </small>
+                {editing?.item === v && error ? (
+                  <small role="alert">{error}</small>
+                ) : (
+                  <small>
+                    {v.stamp === null
+                      ? "时间未知"
+                      : new Date(v.stamp).toLocaleDateString("zh-CN")}
+                    　{v.size} 人桌 · 第 {v.number} 手 · {bb(v.net)}
+                  </small>
+                )}
               </div>
-              <button
-                aria-label="重命名"
-                disabled={busy}
-                onClick={() => {
-                  edit(v.id);
-                  change(v.title);
-                }}
-              >
-                <Pencil />
-              </button>
-              <button
-                aria-label="删除收藏"
-                title="删除收藏"
-                className="delete-favorite"
-                disabled={busy || !!editing}
-                onClick={() => {
-                  fail("");
-                  select(v);
-                }}
-              >
-                <Trash2 />
-              </button>
-              <button
-                className="gold"
-                disabled={busy}
-                onClick={() => {
-                  position.current = {
-                    id: v.id,
-                    row,
-                    top: root.current?.parentElement?.scrollTop,
-                  };
-                  watch(v);
-                }}
-              >
-                <Play />
-                复盘
-              </button>
+              {editing?.item === v ? (
+                <div
+                  className="confirm-delete"
+                  role="group"
+                  aria-label="删除收藏"
+                  onMouseDown={(e) => {
+                    // A second click on the former trash icon lands on the
+                    // prompt. Keep keyboard focus on the safe action.
+                    if (!(e.target as Element).closest("button"))
+                      e.preventDefault();
+                  }}
+                >
+                  <span role="status">{busy ? "删除中…" : "删除收藏？"}</span>
+                  <button
+                    className="red"
+                    aria-label="确认删除"
+                    title="确认删除"
+                    disabled={busy}
+                    onClick={() => void update()}
+                  >
+                    <Check />
+                  </button>
+                  <button
+                    autoFocus
+                    aria-label="取消删除"
+                    title="取消删除"
+                    disabled={busy}
+                    onClick={cancel}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    aria-label="重命名"
+                    data-action="rename"
+                    disabled={busy}
+                    onClick={() => {
+                      fail("");
+                      edit({ item: v, action: "rename" });
+                      change(v.title);
+                    }}
+                  >
+                    <Pencil />
+                  </button>
+                  <button
+                    aria-label="删除收藏"
+                    title="删除收藏"
+                    className="delete-favorite"
+                    data-action="delete"
+                    disabled={busy || editing?.action === "rename"}
+                    onClick={() => {
+                      fail("");
+                      edit({ item: v, action: "delete" });
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                  <button
+                    className="gold"
+                    disabled={busy}
+                    onClick={() => {
+                      position.current = {
+                        id: v.id,
+                        row,
+                        top: root.current?.parentElement?.scrollTop,
+                      };
+                      watch(v);
+                    }}
+                  >
+                    <Play />
+                    复盘
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
@@ -247,45 +313,6 @@ export function History({
             下一页
           </button>
         </div>
-      )}
-      {selected && (
-        <ModalLayer close={cancel} busy={busy}>
-          <article
-            className="save-editor"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-favorite-title"
-            aria-describedby="delete-favorite-detail"
-          >
-            <h2 id="delete-favorite-title">
-              <Trash2 />
-              删除收藏？
-            </h2>
-            <p id="delete-favorite-detail">
-              <bdi>{selected.title}</bdi>
-              <small>
-                {selected.stamp === null
-                  ? "时间未知"
-                  : new Date(selected.stamp).toLocaleString("zh-CN")}{" "}
-                · {selected.size} 人桌 · 第 {selected.number} 手
-              </small>
-              删除后将无法从历史对局复盘这手牌。比赛存档和个人统计不受影响。
-            </p>
-            {error && <p role="alert">{error}</p>}
-            <div className="buttons">
-              <button disabled={busy} onClick={cancel}>
-                取消
-              </button>
-              <button
-                disabled={busy}
-                className="red"
-                onClick={() => void update(selected, "delete")}
-              >
-                {busy ? "删除中…" : "确认删除"}
-              </button>
-            </div>
-          </article>
-        </ModalLayer>
       )}
     </section>
   );

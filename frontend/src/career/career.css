@@ -73,6 +73,7 @@ button.star.kept:disabled {
 .segmented,
 .saved-hand,
 .saved-hand form,
+.confirm-delete,
 .pager,
 .profile-sign,
 .description {
@@ -503,8 +504,15 @@ dl > div,
 .saved-hand button[aria-label] {
   padding: 0.7em;
 }
-.saved-hand .delete-favorite {
+.saved-hand .delete-favorite,
+.confirm-delete span,
+.saved-hand small[role="alert"] {
   color: #ffb4c1;
+}
+.confirm-delete span {
+  user-select: none;
+  white-space: nowrap;
+  font-weight: 700;
 }
 @media (max-width: 780px) {
   .saved-hand {

@@ -288,14 +288,22 @@ def run():
         click("历史对局")
         page.locator(".pager:has-text('第 2 页')").wait_for()
         assert page.locator(".saved-hand").count() == 1
-        page.get_by_role("button", name="删除收藏").click()
-        assert page.get_by_role("button", name="取消", exact=True).evaluate(
+        row = page.locator(".saved-hand")
+        remove = row.get_by_role("button", name="删除收藏", exact=True)
+        cancel = row.get_by_role("button", name="取消删除", exact=True)
+        confirm = row.get_by_role("button", name="确认删除", exact=True)
+        remove.dblclick()
+        assert not page.get_by_role("alertdialog").count()
+        assert confirm.is_visible() and cancel.evaluate(
             "el => document.activeElement === el"
         )
         page.keyboard.press("Escape")
-        assert page.locator(".saved-hand").count() == 1
-        page.get_by_role("button", name="删除收藏").click()
-        click("确认删除")
+        assert remove.evaluate("el => document.activeElement === el")
+        remove.click()
+        cancel.click()
+        assert remove.is_visible() and row.count() == 1
+        remove.click()
+        confirm.click()
         page.locator(".favorites [role=alert]").wait_for()
         assert page.locator(".saved-hand").count() == 23
         assert not page.locator(".pager").count()
