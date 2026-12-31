@@ -275,6 +275,8 @@ def run():
         for index in range(23):
             journal.star(f"extra{index}", saved)
         with session.store.db() as db:
+            # Reserve the last page for deletion. Keep review8 for the reset check.
+            db.execute("update favorites set stamp=0 where id='extra0'")
             db.execute("update favorites set summary='{}', hand='{}' where id='extra6'")
         click("生涯总览")
         click("历史对局")
@@ -297,16 +299,19 @@ def run():
         assert confirm.is_visible() and cancel.evaluate(
             "el => document.activeElement === el"
         )
+        snap("history-delete")
         page.keyboard.press("Escape")
         assert remove.evaluate("el => document.activeElement === el")
         remove.click()
         cancel.click()
         assert remove.is_visible() and row.count() == 1
+        assert journal.get("extra0") == saved
         remove.click()
         confirm.click()
         page.locator(".favorites [role=alert]").wait_for()
         assert page.locator(".saved-hand").count() == 23
         assert not page.locator(".pager").count()
+        assert not journal.exists("extra0")
         assert journal.exists("extra6")
         click("主菜单")
         page.wait_for_selector("nav")
