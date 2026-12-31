@@ -126,7 +126,7 @@ export function Dialog({
 }: {
   title: string;
   icon: ReactNode;
-  kind: "settings" | "new-game" | "model" | "load" | "exit";
+  kind: "settings" | "new-game" | "model" | "load" | "exit" | "updates";
   busy?: boolean;
   close: () => void;
   children: ReactNode;

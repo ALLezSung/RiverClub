@@ -1,5 +1,4 @@
 import { Cue, Game, fmt } from "../types";
-import { betPoint } from "../table/Surface";
 import { Stage, deck } from "./stage";
 
 type Kind<T> = Extract<Cue, { kind: T }>;
@@ -57,8 +56,7 @@ function deal(s: Stage, c: Kind<"deal">, old?: Game) {
   let lastShove = 0;
   for (const [k, [, i, move, amount]] of c.blinds.entries()) {
     const t = base + 225 + k * 80;
-    s.coins(s.seat(i), betPoint(n, i), amount, t, 340);
-    s.clock.mask(s.query('[data-bet="' + i + '"]'), t + 330);
+    s.post(i, amount, t, 340);
     s.sound(t + 280, "chip", 0.47);
     if (move === "All in") {
       forced.push(i);
@@ -74,32 +72,49 @@ function deal(s: Stage, c: Kind<"deal">, old?: Game) {
     s.card(
       deck,
       [22.7 + (j % 2 ? 1 : -1) * 1.8, 49],
-      base + 230 + j * 74,
+      base + 230 + j * 58,
       250,
       1,
       "",
       true,
       j % 2 ? 24 : -20,
     );
-  const start = base + 735;
+  // Start travelling as the shuffle finishes. Keep the original arrival
+  // spacing, reveal times and delay before the first action.
+  const firstArrival = base + 950;
+  const flight = 295;
   for (const [j, i] of [...c.order, ...c.order].entries()) {
     const k = Number(j >= c.order.length);
-    const t = start + j * 74;
+    const arrival = firstArrival + j * 74;
+    const t = arrival - flight;
     const [x, y] = s.seat(i);
-    const dest = i ? [x + (k ? 1.16 : -1.16), y - 11.4] : [65 + k * 8, 91];
-    const el = s.query(
+    const selector =
       (i ? '[data-seat="' + i + '"] .backs' : ".hole") +
-        " img:nth-child(" +
-        (k + 1) +
-        ")",
+      " img:nth-child(" +
+      (k + 1) +
+      ")";
+    const el = s.query(selector);
+    const dest = s.point(
+      selector,
+      i ? [x + (k ? 1.05 : -1.05), y - 11.4] : [65 + k * 8, 91],
     );
-    const arrival = t + 215;
-    s.card(deck, dest, t, 215, i ? 0.48 : 1.78, "", false, k ? 26 : -28);
+    const angle = i ? (k ? 9 : -8) : k ? 6 : -6;
+    s.card(
+      deck,
+      dest,
+      t,
+      flight,
+      (i ? 2.35 : 8.75) / 4.84,
+      "",
+      false,
+      k ? 26 : -28,
+      { angle, turn: !i },
+    );
     s.sound(t, "slide", 0.34, 1.12);
-    if (!i) s.flip(el, arrival, 282);
+    if (!i) s.flip(el, arrival, 282, angle);
     else if (!el?.closest(".shown")) s.clock.mask(el, arrival);
   }
-  return start + (2 * c.order.length - 1) * 74 + 495;
+  return firstArrival + (2 * c.order.length - 1) * 74 + 280;
 }
 
 function action(s: Stage, c: Kind<"act">, t: number) {
@@ -131,8 +146,7 @@ function action(s: Stage, c: Kind<"act">, t: number) {
       );
     s.sound(t, "slide", 0.5, 0.68);
   } else {
-    s.coins(from, betPoint(s.g.seats.length, i), c.amount, t, 282);
-    s.clock.mask(s.query('[data-bet="' + i + '"]'), t + 255);
+    s.post(i, c.amount, t, 282);
     s.sound(
       t + 195,
       "chip",
@@ -263,12 +277,11 @@ export function compose(
         t = action(s, cue, t);
         break;
       case "collect": {
-        const n = cue.bets.length;
         let returned = false;
         cue.refunds.forEach((amount, i) => {
           if (!amount) return;
           returned = true;
-          s.coins(betPoint(n, i), s.stack(i), amount, t, 255);
+          s.coins(s.bet(i), s.stack(i), amount, t, 255, "from");
           s.banner("无人跟注   ·   退回 " + fmt(amount), t, 458, "refund");
         });
         if (returned) {
@@ -276,7 +289,14 @@ export function compose(
           t += 262;
         }
         for (const { seat, pool, amount } of cue.transfers) {
-          s.coins(betPoint(n, seat), s.pool(pool), amount, t + 12 * pool, 248);
+          s.coins(
+            s.bet(seat),
+            s.pool(pool),
+            amount,
+            t + 12 * pool,
+            248,
+            "from",
+          );
         }
         if (cue.transfers.length) {
           s.sound(t, "sweep", 0.48);
@@ -289,12 +309,12 @@ export function compose(
         const indices = flop ? [0, 1, 2] : [cue.street + 1];
         for (const [k, i] of indices.entries()) {
           const at = t + k * 142;
-          s.card(deck, [33.4 + i * 8.3, 49.5], at, 150, 1.5);
-          s.flip(
-            s.query(".slots i:nth-child(" + (i + 1) + ") img"),
-            at + 150,
-            235,
-          );
+          const slot = ".slots i:nth-child(" + (i + 1) + ")";
+          const dest = s.point(slot, [33.4 + i * 8.3, 49.5]);
+          s.card(deck, dest, at, 215, 7.62 / 4.84, "", false, -28, {
+            turn: true,
+          });
+          s.flip(s.query(slot + " img"), at + 215, 170);
         }
         t += flop ? 685 : 390;
         break;

@@ -500,6 +500,21 @@ dl > div,
   padding: 1em 0.84em;
   border-bottom: 2px solid #473861;
 }
+.saved-hand button[aria-label] {
+  padding: 0.7em;
+}
+.saved-hand .delete-favorite {
+  color: #ffb4c1;
+}
+@media (max-width: 780px) {
+  .saved-hand {
+    flex-wrap: wrap;
+    gap: 0.55em;
+  }
+  .saved-hand .thumb {
+    flex-basis: 100%;
+  }
+}
 .saved-title {
   flex: 1;
   min-width: 0;

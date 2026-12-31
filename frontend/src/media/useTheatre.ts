@@ -3,7 +3,7 @@ import { Cue, Game, State } from "../types";
 import { Preferences } from "../ui/Preferences";
 import { mixer } from "./mixer";
 import { Clock } from "./clock";
-import { Stage } from "./stage";
+import { measureBets, Point, Stage } from "./stage";
 import { compose } from "./choreography";
 
 // The rules engine settles once. Use its exact per-seat awards to expose
@@ -41,6 +41,7 @@ export function useTheatre(s: State) {
   const rail = useRef<HTMLDivElement>(null);
   const clock = useRef<Clock | undefined>(undefined);
   const last = useRef<Game | undefined>(undefined);
+  const bets = useRef(new Map<number, Point>());
   const [batch, play] = useState<Cue[]>();
   const consumed = useRef("");
   const skipping = useRef<number | undefined>(undefined);
@@ -89,6 +90,8 @@ export function useTheatre(s: State) {
     consumed.current = s.version;
     const prior = last.current;
     last.current = g;
+    const previous = prior?.hand === g.hand ? bets.current : undefined;
+    bets.current = rail.current ? measureBets(rail.current) : new Map();
     if (skipping.current !== g.hand) skipping.current = undefined;
     if (
       skipping.current === g.hand ||
@@ -113,7 +116,13 @@ export function useTheatre(s: State) {
       return;
     }
     clock.current?.stop(false);
-    const stage = new Stage(rail.current, g, prefs.ink, prefs.decor);
+    const stage = new Stage(
+      rail.current,
+      g,
+      prefs.ink,
+      prefs.decor,
+      new Map([...(previous ?? []), ...bets.current]),
+    );
     clock.current = stage.clock;
     focus(undefined);
     compose(stage, s.cues, prior, focus);

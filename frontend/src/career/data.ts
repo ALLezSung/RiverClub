@@ -33,6 +33,7 @@ export type Book = {
 };
 export type Saved = {
   id: string;
+  revision: string;
   title: string;
   number: number;
   holes: string[];
@@ -40,7 +41,7 @@ export type Saved = {
   size: number;
   net: number;
   big: number;
-  stamp: number;
+  stamp: number | null;
 };
 export const pct = (a: number, b = 1) =>
   b ? ((100 * a) / b).toFixed(1) + "%" : "—";

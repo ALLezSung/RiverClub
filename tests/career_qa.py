@@ -288,6 +288,18 @@ def run():
         click("历史对局")
         page.locator(".pager:has-text('第 2 页')").wait_for()
         assert page.locator(".saved-hand").count() == 1
+        page.get_by_role("button", name="删除收藏").click()
+        assert page.get_by_role("button", name="取消", exact=True).evaluate(
+            "el => document.activeElement === el"
+        )
+        page.keyboard.press("Escape")
+        assert page.locator(".saved-hand").count() == 1
+        page.get_by_role("button", name="删除收藏").click()
+        click("确认删除")
+        page.locator(".favorites [role=alert]").wait_for()
+        assert page.locator(".saved-hand").count() == 23
+        assert not page.locator(".pager").count()
+        assert journal.exists("extra6")
         click("主菜单")
         page.wait_for_selector("nav")
         check_split_result(page, journal)

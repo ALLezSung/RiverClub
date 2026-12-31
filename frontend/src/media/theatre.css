@@ -106,6 +106,8 @@
 }
 .rail .flight {
   width: 4.84cqw;
+  aspect-ratio: 72/100;
+  image-rendering: auto;
   filter: drop-shadow(0 0.34cqw 0.1cqw #0a13256b);
 }
 .rail .flying-button {
@@ -113,9 +115,9 @@
 }
 .rail .flying-chips {
   height: 2.9cqw;
-  max-width: 4cqw;
+  max-width: 4.7cqw;
   object-fit: contain;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 .rail .cue-label {
   top: 69%;
@@ -169,11 +171,6 @@
   );
   text-shadow: 0.19cqw 0.17cqw #4a1344;
   outline: 0.25cqw double #ffda4c;
-}
-.decor .rail .flight {
-  box-shadow:
-    -0.6cqw 0.16cqw #d0c6ff24,
-    -1.24cqw 0.36cqw #f5e9ff12;
 }
 .pot.awarding {
   outline: 0.15cqw solid #ffdd70;

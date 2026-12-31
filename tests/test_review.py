@@ -1,6 +1,7 @@
 """Favorites must not become raw saves, and display must never become advice."""
 
 import asyncio
+import sqlite3
 from copy import deepcopy
 from random import Random
 
@@ -227,6 +228,62 @@ def test_library_end_to_end_isolated_and_preserved(tmp_path):
             )
             assert (await cmd("load", id=saved))["starred"]
             assert db.journal.stats()["totals"]["hands"] == 0
+            current = db.journal.recent()["items"][0]
+            delete = f"/api/history/{star}/delete"
+            edit = {"revision": current["revision"]}
+            assert (await api.post(delete, json=edit)).status_code == 400
             await cmd("menu")
+            before = db.saves(), db.journal.stats()
+            assert (await api.post(delete, json={})).status_code == 400
+            old = {"revision": item["revision"]}
+            assert (await api.post(delete, json=old)).status_code == 409
+            stale = await api.post(path, json={**old, "title": "旧窗口"})
+            assert (
+                stale.status_code == 409 and stale.json()["code"] == "favorite_conflict"
+            )
+            assert db.journal.recent()["items"] == [current]
+            assert (await api.post(delete, json=edit)).status_code == 200
+            assert (await api.post(delete, json=edit)).status_code == 409
+            assert (await api.get("/api/review/" + star)).status_code == 400
+            assert not db.journal.recent()["items"]
+            assert (db.saves(), db.journal.stats()) == before
+            assert not (await cmd("load", id=saved))["starred"]
+            await cmd("star")
+            await cmd("menu")
+            assert (await api.post(delete, json=edit)).status_code == 409
+            assert db.journal.get(star) == raw
+            assert not called
 
     asyncio.run(test())
+
+
+def test_favorite_legacy_delete_and_rollback(tmp_path):
+    path = tmp_path / "legacy.db"
+    store = Store(path)
+    record = capture(play(table(2, 0, 200), "allin"))
+    store.journal.star("hand", record)
+    with store.db() as db:
+        db.execute("drop table favorite_meta")
+    store = Store(path)
+    journal = store.journal
+    row = journal.recent()["items"][0]
+    assert row["revision"] == "legacy"
+    journal.star("hand", record)
+    assert journal.recent()["items"] == [row]
+    with store.db() as db:
+        db.execute("update favorites set title=cast(x'ff' as text), stamp='invalid'")
+    assert journal.recent()["items"] == [dict(row, stamp=None)]
+    revision = journal.rename("hand", "保留", row["revision"])
+    with store.db() as db:
+        db.execute(
+            "create trigger fail before delete on favorite_meta "
+            "begin select raise(abort,'failure'); end"
+        )
+    with pytest.raises(sqlite3.Error):
+        journal.delete("hand", revision)
+    assert journal.get("hand") == record
+    assert journal.recent()["items"][0]["revision"] == revision
+    with store.db() as db:
+        db.execute("drop trigger fail")
+    journal.delete("hand", revision)
+    assert journal.recent() == {"items": [], "more": False}

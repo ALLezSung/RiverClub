@@ -278,7 +278,8 @@ def run(root, *, fresh=False, chromium=False):
                         })()""")
                     page.goto(URL)
                     menu(page)
-                    assert page.locator("footer").inner_text() == f"V {VERSION}"
+                    assert page.locator("footer span").inner_text() == f"V {VERSION}"
+                    assert page.locator("footer button").inner_text() == "检查更新"
                     check_audio(page)
                     if boot == 1:
                         click(page, "新游戏")

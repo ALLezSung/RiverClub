@@ -142,6 +142,15 @@
   color: #fffad2;
   text-shadow: 0 2px #0a2932;
 }
+.wager[data-side="right"] {
+  flex-direction: row-reverse;
+}
+.table .wager[data-edge="left"] {
+  translate: 0 -50%;
+}
+.table .wager[data-edge="right"] {
+  translate: -100% -50%;
+}
 .chips-bet {
   flex-shrink: 1;
   min-width: 0;
@@ -359,6 +368,7 @@
   filter: drop-shadow(0 0.12cqw #100b22);
 }
 .backs img {
+  aspect-ratio: 72/100;
   width: 2.35cqw;
   transform: rotate(-8deg);
 }
@@ -388,6 +398,7 @@
   z-index: 4;
 }
 .hole img {
+  aspect-ratio: 72/100;
   width: 8.75cqw;
   transform: rotate(-6deg);
   transition:
