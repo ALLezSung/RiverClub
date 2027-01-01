@@ -13,9 +13,11 @@ import {
   ChevronRight,
   Save,
   House,
+  RefreshCw,
 } from "lucide-react";
 import { CardInk, ImageCard, Sky } from "./table/Scene";
 import { SaveList } from "./ui/SaveList";
+import { Updates } from "./ui/Updates";
 import { IconButton } from "./ui/IconButton";
 import { Dialog, dismissLobby } from "./ui/Dialog";
 import { NewGameDialog, SettingsDialog } from "./ui/SettingsDialog";
@@ -43,6 +45,7 @@ function App() {
     | "new"
     | "settings"
     | "career"
+    | "updates"
     | { review: Saved }
     | "load"
     | { exit: { version: string; hand: number } }
@@ -52,7 +55,7 @@ function App() {
   // A replay replaces the dialog. Keep the original trigger across remounts.
   const trigger = useRef<HTMLButtonElement | null>(null);
   const enter =
-    (name: "new" | "career" | "settings" | "load") =>
+    (name: "new" | "career" | "settings" | "load" | "updates") =>
     (event: React.MouseEvent<HTMLButtonElement>) => {
       trigger.current = event.currentTarget;
       open(name);
@@ -238,7 +241,13 @@ function App() {
                   </button>
                 </nav>
               </main>
-              <footer>V {__RIVER_VERSION__}</footer>
+              <footer>
+                <span>V {__RIVER_VERSION__}</span>
+                <button onClick={enter("updates")} title="从 GitHub 检查更新">
+                  <RefreshCw />
+                  检查更新
+                </button>
+              </footer>
             </div>
           ) : (
             <>
@@ -297,6 +306,7 @@ function App() {
               />
             </>
           )}
+          {!g && panel === "updates" && <Updates close={dismiss} />}
           {!g && (panel === "career" || review) && (
             <Career
               close={dismiss}

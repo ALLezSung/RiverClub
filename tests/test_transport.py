@@ -1,13 +1,86 @@
 import asyncio
 import time
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from backend.poker.api import create_app
+from backend.poker import updates
+from backend.poker.api import APP_VERSION, create_app
 from backend.poker.engine import Game
 from backend.poker.session import Session
 from backend.poker.storage import Store
+
+
+@pytest.mark.parametrize("target", ["Windows-x64", "macOS-arm64", "macOS-x64"])
+def test_release_direct_download_and_fallback(target):
+    tag = "v0.10.0"
+    name = f"River-Club-{tag}-{target}.zip"
+    url = f"{updates.RELEASES}/download/{tag}/{name}"
+    asset = dict(name=name, browser_download_url=url, state="uploaded")
+    data = dict(
+        tag_name=tag, draft=False, prerelease=False, assets=[asset], body="unused"
+    )
+    assert updates.release_info("0.9.9", data, target) == dict(
+        current="0.9.9", latest="0.10.0", download=url
+    )
+    for version in ("0.10.0", "1.0.0"):
+        assert updates.release_info(version, data, target)["download"] is None
+    page = f"{updates.RELEASES}/tag/{tag}"
+    assert updates.release_info("0.9.9", data, None)["download"] == page
+    asset["browser_download_url"] = "https://example.org/unsafe"
+    assert updates.release_info("0.9.9", data, target)["download"] == page
+    data["assets"] = []
+    assert updates.release_info("0.9.9", data, target)["download"] == page
+    for change in (
+        dict(draft=True),
+        dict(prerelease=True),
+        dict(tag_name="v1.0.0-rc1"),
+        dict(tag_name="../other"),
+    ):
+        with pytest.raises(ValueError):
+            updates.release_info("0.9.9", {**data, **change}, target)
+
+
+def test_check_updates_on_demand_only(tmp_path, monkeypatch):
+    calls = []
+
+    async def get(self, url, **kwargs):
+        calls.append(url)
+        assert url == updates.LATEST and set(kwargs) == {"headers"}
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("offline")
+        return httpx.Response(
+            200,
+            request=httpx.Request("GET", url),
+            json={"tag_name": "v" + APP_VERSION, "prerelease": False, "draft": False},
+        )
+
+    async def exercise():
+        app = create_app(Session(Store(tmp_path / "api.db")))
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://localhost"
+        ) as client:
+            path = "/api/updates"
+            assert (await client.request("GET", "/api/menu")).is_success
+            assert (
+                await client.post(
+                    path, json={}, headers={"origin": "https://example.org"}
+                )
+            ).status_code == 403
+            assert not calls
+            assert (await client.post(path, json={})).status_code == 503
+            replies = await asyncio.gather(
+                client.post(path, json={}), client.post(path, json={})
+            )
+            assert all(
+                r.json() == dict(current=APP_VERSION, latest=APP_VERSION, download=None)
+                for r in replies
+            )
+            assert len(calls) == 2
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+    asyncio.run(exercise())
 
 
 def test_latest_save_list_is_fresh_even_on_equal_timestamps(tmp_path, monkeypatch):

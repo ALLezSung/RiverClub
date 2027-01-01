@@ -3,7 +3,7 @@
 import asyncio
 
 from fastapi import APIRouter, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from .analysis.career import report
 from .analysis.export import export_csv
@@ -12,6 +12,12 @@ from .analysis.review import review
 
 class NewName(BaseModel):
     title: str
+    revision: str | None = None
+
+
+class DeleteFavorite(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: str = Field(min_length=1, max_length=32)
 
 
 class Clear(BaseModel):
@@ -58,7 +64,13 @@ def library(session):
     @routes.post("/history/{key}/rename")
     async def rename(key: str, data: NewName):
         ready()
-        journal.rename(key, data.title)
+        revision = journal.rename(key, data.title, data.revision)
+        return dict(ok=True, revision=revision)
+
+    @routes.post("/history/{key}/delete")
+    async def delete(key: str, data: DeleteFavorite):
+        ready()
+        journal.delete(key, data.revision)
         return dict(ok=True)
 
     @routes.get("/review/{key}")

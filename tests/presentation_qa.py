@@ -119,6 +119,15 @@ def run():
         check_audio(page)
         start_game(page)
         page.wait_for_selector(".rail .flight")
+        # Flights share the logical clock, including delayed cards and both
+        # blinds. At half speed they interpolate at the display cadence.
+        assert page.evaluate("""() => {
+          const sprites = [...document.querySelectorAll(".rail .flight, .rail .flying-chips")];
+          return sprites.some(el => el.matches(".flight")) && sprites.every(el => {
+            const [a] = el.getAnimations();
+            return a && a.playbackRate === 0.5 && a.startTime !== null;
+          });
+        }""")
         settings()
         toggle("装饰性特效")
         assert not page.locator(".night-air,.confetti").count()

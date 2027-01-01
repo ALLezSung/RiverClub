@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -19,9 +20,17 @@ local = build_opener(ProxyHandler({}))
 def running():
     try:
         with local.open(URL + "/api/health", timeout=0.5) as result:
-            return json.load(result).get("name") == "river-club"
+            info = json.load(result)
+            if info.get("name") == "river-club":
+                version = info.get("version")
+                if isinstance(version, str) and re.fullmatch(
+                    r"[0-9]+(?:\.[0-9]+){2}", version
+                ):
+                    return version
+                return "unknown"
     except Exception:
-        return False
+        pass
+    return None
 
 
 def show(url):
@@ -38,7 +47,16 @@ def serve(root, url=URL, **options):
     os.chdir(root)
     sys.path.insert(0, str(root))
     open_browser = "--no-browser" not in sys.argv
-    if running():
+    active = running()
+    if active:
+        current = (root / "VERSION").read_text(encoding="ascii").strip()
+        if active != current:
+            print(f"River Club {active} is already running. This copy is {current}.")
+            print("Save your game and stop the other server before switching versions.")
+            if not open_browser or not sys.stdin.isatty():
+                return
+            if input("Open the running version instead? [y/N] ").strip().lower() != "y":
+                return
         print("River Club is already running at", URL)
         if open_browser:
             webbrowser.open(URL)

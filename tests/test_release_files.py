@@ -8,6 +8,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from scripts import play
 from scripts.package_release import MANIFEST, PREFIX, archive, publish
 from scripts.release_files import (
     GROUPS,
@@ -318,6 +319,23 @@ def test_failed_build_or_rename_preserves_existing_packages(tree, monkeypatch):
     with pytest.raises(PermissionError, match="locked"):
         publish(dest, packages)
     assert {f.name: f.read_bytes() for f in dest.iterdir()} == previous
+
+
+def test_launcher_does_not_silently_open_another_version(monkeypatch, capsys):
+    opened = []
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(play.sys, "path", list(play.sys.path))
+    monkeypatch.setattr(play.sys, "argv", ["launch.py"])
+    monkeypatch.setattr(play.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(play.webbrowser, "open", opened.append)
+    monkeypatch.setattr(play, "running", lambda: "0.0.0")
+    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    play.serve(ROOT)
+    output = capsys.readouterr().out
+    assert "0.0.0" in output and version() in output and not opened
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    play.serve(ROOT)
+    assert opened == [play.URL]
 
 
 def test_probe_rejects_a_live_listener_then_accepts_restart(monkeypatch):

@@ -17,6 +17,7 @@ export class Clock {
   private previous = 0;
   private frame = 0;
   private parts: Segment[] = [];
+  private animations = new Set<Animation>();
   private done = noop;
   private disposers: (() => void)[] = [];
   private readonly motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -36,6 +37,30 @@ export class Clock {
   sound(time: number, fn: () => void) {
     this.span(time, 0, fn, noop, "sound");
   }
+  // Let the browser interpolate transforms between display refreshes.
+  // All effects use the batch origin, including those still in their delay.
+  animate(
+    el: HTMLElement,
+    start: number,
+    duration: number,
+    keyframes: Keyframe[],
+    dispose = noop,
+  ) {
+    const animation = new Animation(
+      new KeyframeEffect(el, keyframes, {
+        delay: start,
+        duration,
+        fill: "forwards",
+      }),
+      document.timeline,
+    );
+    this.animations.add(animation);
+    this.span(start, duration, noop, () => {
+      animation.cancel();
+      this.animations.delete(animation);
+      dispose();
+    });
+  }
   onStop(dispose: () => void) {
     this.disposers.push(dispose);
   }
@@ -47,7 +72,14 @@ export class Clock {
   configure(p: Effects) {
     this.prefs = p;
     const reduced = this.motion.matches;
-    this.speed = p.speed * (reduced ? 3 : 1);
+    const speed = p.speed * (reduced ? 3 : 1);
+    if (!this.active || this.speed !== speed) {
+      this.speed = speed;
+      for (const animation of this.animations) {
+        animation.playbackRate = speed;
+        animation.startTime = this.previous - this.elapsed / speed;
+      }
+    }
     this.parts = this.parts.filter((part) => {
       if (
         part.channel === "core" ||
@@ -64,15 +96,15 @@ export class Clock {
     const refreshMotion = () => this.configure(this.prefs ?? p);
     this.motion.addEventListener("change", refreshMotion);
     this.onStop(() => this.motion.removeEventListener("change", refreshMotion));
-    this.configure(p);
     this.previous = performance.now();
+    this.configure(p);
     this.active = true;
     this.tick(this.previous);
   }
   private tick = (stamp: number) => {
     if (!this.active) return;
     this.elapsed += Math.max(0, stamp - this.previous) * this.speed;
-    this.previous = stamp;
+    this.previous = Math.max(this.previous, stamp);
     this.parts = this.parts.filter((part) => {
       if (this.elapsed < part.start) return true;
       const p = part.duration

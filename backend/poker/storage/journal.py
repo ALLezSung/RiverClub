@@ -7,10 +7,15 @@ from secrets import token_hex
 from ..analysis.archive import preview, summary, title
 from ..analysis.career import accumulate
 from ..analysis.schema import DamagedCareer, blank, validate_book
+from .saves import MAX_DATE_MS
 
 
 def pack(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+class FavoriteConflict(ValueError):
+    """The selected favorite was changed or removed in another window."""
 
 
 class Journal:
@@ -23,6 +28,8 @@ class Journal:
                      id text primary key,stamp integer not null,title text not null,
                      summary text not null,hand text not null);
                 create index if not exists newest on favorites(stamp desc);
+                create table if not exists favorite_meta(
+                     id text primary key,revision text not null);
             """)
 
     @staticmethod
@@ -87,10 +94,31 @@ class Journal:
     def star(self, key, payload):
         info = summary(payload)
         with self.connect() as db:
-            db.execute(
+            added = db.execute(
                 "insert or ignore into favorites values(?,?,?,?,?)",
                 (key, int(time.time() * 1000), title(info), pack(info), pack(payload)),
             )
+            if added.rowcount:
+                self._revise(db, key)
+
+    @staticmethod
+    def _revise(db, key):
+        # Restoring a finished save can star the same hand again, even
+        # within the same millisecond. An old confirmation must not match.
+        revision = token_hex(16)
+        db.execute("insert or replace into favorite_meta values(?,?)", (key, revision))
+        return revision
+
+    @staticmethod
+    def _check(db, key, revision):
+        db.execute("begin immediate")
+        row = db.execute(
+            "select coalesce(revision,'legacy') from favorites "
+            "left join favorite_meta using(id) where id=?",
+            (key,),
+        ).fetchone()
+        if not row or revision is not None and revision != row[0]:
+            raise FavoriteConflict("收藏已变更或删除，请核对列表后重试")
 
     def exists(self, key):
         with self.connect() as db:
@@ -101,7 +129,10 @@ class Journal:
     def recent(self, offset=0, limit=24):
         with self.connect() as db:
             rows = db.execute(
-                "select id,stamp,title,summary from favorites order by stamp desc,rowid desc limit ? offset ?",
+                "select id,case when typeof(stamp)='integer' then stamp end,"
+                "cast(title as blob),cast(summary as blob),coalesce(revision,'legacy') "
+                "from favorites left join favorite_meta using(id) "
+                "order by stamp desc,favorites.rowid desc limit ? offset ?",
                 (limit + 1, offset),
             ).fetchall()
         # Keep pagination tied to stored rows even if a single archive and
@@ -119,7 +150,7 @@ class Journal:
         return page
 
     def _item(self, row):
-        key, stamp, name, raw = row
+        key, stamp, name, raw, revision = row
         try:
             info = preview(json.loads(raw))
         except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
@@ -136,9 +167,19 @@ class Journal:
                 RecursionError,
             ) as exc:
                 raise ValueError("收藏数据异常") from exc
-        return dict(id=key, stamp=stamp, title=name, **info)
+        # Decode each label separately. A damaged label or timestamp must not
+        # hide other hands or prevent confirming the intended deletion.
+        try:
+            label = name.decode("utf8")
+        except UnicodeDecodeError:
+            label = ""
+        if not label.strip() or not label.isprintable():
+            label = title(info)
+        if stamp is not None and abs(stamp) > MAX_DATE_MS:
+            stamp = None
+        return dict(id=key, stamp=stamp, title=label, revision=revision, **info)
 
-    def rename(self, key, name):
+    def rename(self, key, name, revision=None):
         if (
             not isinstance(name, str)
             or not 1 <= len(name.strip()) <= 60
@@ -146,10 +187,17 @@ class Journal:
         ):
             raise ValueError("名称须包含 1–60 个可见字符")
         with self.connect() as db:
-            if not db.execute(
-                "update favorites set title=? where id=?", (name.strip(), key)
-            ).rowcount:
-                raise ValueError("找不到收藏")
+            self._check(db, key, revision)
+            db.execute("update favorites set title=? where id=?", (name.strip(), key))
+            return self._revise(db, key)
+
+    def delete(self, key, revision):
+        if not revision:
+            raise ValueError("请先选择收藏")
+        with self.connect() as db:
+            self._check(db, key, revision)
+            db.execute("delete from favorites where id=?", (key,))
+            db.execute("delete from favorite_meta where id=?", (key,))
 
     def get(self, key):
         with self.connect() as db:

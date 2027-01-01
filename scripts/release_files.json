@@ -54,6 +54,7 @@
     "backend/poker/storage/journal.py",
     "backend/poker/storage/saves.py",
     "backend/poker/tournament.py",
+    "backend/poker/updates.py",
     "backend/poker/web/__init__.py"
   ],
   "policies": [
@@ -145,6 +146,7 @@
     "frontend/src/ui/SettingsDialog.tsx",
     "frontend/src/ui/Slider.tsx",
     "frontend/src/ui/Standings.tsx",
+    "frontend/src/ui/Updates.tsx",
     "frontend/src/ui/prefs.css",
     "frontend/src/ui/saves.css",
     "frontend/src/ui/slider.css",

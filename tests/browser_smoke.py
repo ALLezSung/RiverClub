@@ -28,9 +28,29 @@ def exercise(page, session, url):
         page.wait_for_selector("nav button:enabled")
 
     page.wait_for_selector("nav button:enabled")
-    assert page.locator("footer").inner_text() == f"V {version()}"
+    assert page.locator("footer span").inner_text() == f"V {version()}"
+    assert page.locator("footer button").inner_text() == "检查更新"
     assert page.request.get(url + "/api/health").json()["version"] == version()
     snap("lobby")
+    # Exercise the new-version dialog without contacting GitHub or downloading.
+    target = "https://github.com/ALLezSung/RiverClub/releases/tag/v99.0.0"
+    page.route(
+        "**/api/updates",
+        lambda route: route.fulfill(
+            json=dict(current=version(), latest="99.0.0", download=target)
+        ),
+        times=1,
+    )
+    click("检查更新")
+    page.get_by_text("发现新版本", exact=True).wait_for()
+    assert page.locator(".updates dd").all_text_contents() == [
+        "v" + version(),
+        "v99.0.0",
+    ]
+    assert not page.locator(".updates p").count()
+    assert page.locator(".updates a").get_attribute("href") == target
+    click("稍后再说")
+    page.locator(".updates").wait_for(state="detached")
     for n in (8, 2, 6):
         click("新游戏")
         assert session.game is None

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
+import httpx
 from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -20,7 +21,9 @@ from .engine.settings import checked_settings, initial_settings
 from .library import library
 from .session import AccountingError, Session
 from .storage import SettingsConflict, settings_version
+from .storage.journal import FavoriteConflict
 from .storage.saves import SaveConflict
+from .updates import Updates
 
 ROOT = Path(__file__).resolve().parents[2]
 APP_VERSION = (ROOT / "VERSION").read_text(encoding="ascii").strip()
@@ -136,6 +139,7 @@ def create_app(session: Session):
 
     app = FastAPI(version=APP_VERSION, docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(library(session))
+    updates = Updates(APP_VERSION)
 
     @app.middleware("http")
     async def protect(req: Request, call_next):
@@ -167,6 +171,10 @@ def create_app(session: Session):
     async def stale_settings(req, exc):
         return JSONResponse({"detail": str(exc)}, 409)
 
+    @app.exception_handler(FavoriteConflict)
+    async def stale_favorite(req, exc):
+        return JSONResponse({"detail": str(exc), "code": "favorite_conflict"}, 409)
+
     @app.exception_handler(ValueError)
     @app.exception_handler(RequestValidationError)
     @app.exception_handler(KeyError)
@@ -192,6 +200,15 @@ def create_app(session: Session):
             "version": app.version,
             "policy": session.policy.version,
         }
+
+    @app.post("/api/updates")
+    async def check_updates():
+        if session.game is not None:
+            raise ValueError("请回到主菜单后检查更新")
+        try:
+            return await updates.check()
+        except (httpx.HTTPError, OSError, TimeoutError, ValueError, RecursionError):
+            return JSONResponse({"detail": "暂时无法检查更新，请稍后重试"}, 503)
 
     @app.get("/api/saves")
     async def saves():

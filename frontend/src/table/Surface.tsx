@@ -67,11 +67,20 @@ const spots: Record<number, number[][]> = {
 export function seatPoint(n: number, i: number) {
   return i ? spots[n][i - 1] : [31, 93];
 }
-export function betPoint(n: number, i: number) {
+export function wager(n: number, i: number) {
   const [x, y] = seatPoint(n, i);
-  if (!i) return [30, 77];
-  if (y < 12) return [x, y + 13.5];
-  return [x < 50 ? 23.1 : 76.9, y < 40 ? 32 : 66];
+  if (!i) return { point: [30, 77] };
+  if (y < 12) return { point: [x, y + 13.5] };
+  // A lone side seat has space below it. For stacked seats, keep the
+  // chips on the seat side and let longer amounts grow towards the felt.
+  const side = x < 50 ? "left" : "right";
+  if (y === 45) return { point: [x < 50 ? 10.75 : 89.25, 59], side };
+  const inset = y < 40 ? 17.4 : 16.35;
+  return {
+    point: [x < 50 ? inset : 100 - inset, y < 40 ? 32 : 66],
+    side,
+    edge: side,
+  };
 }
 function at([x, y]: number[]) {
   return { left: x + "%", top: y + "%" };
@@ -161,6 +170,7 @@ export function Surface({
       </div>
       {g.seats.map((v, i) => {
         const turn = !layoutOnly && g.actor === i,
+          bet = wager(count, i),
           out = !layoutOnly && v.rank > 0,
           absent = v.rank < 0,
           hole = layoutOnly ? [] : v.hole,
@@ -171,7 +181,9 @@ export function Surface({
               <div
                 className="wager"
                 data-bet={i}
-                style={at(betPoint(count, i))}
+                data-side={bet.side}
+                data-edge={bet.edge}
+                style={at(bet.point)}
               >
                 <Chips kind="bet" amount={v.bet} />
                 <b>{fmt(v.bet)}</b>

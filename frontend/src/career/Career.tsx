@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ChevronLeft,
   UserRound,
@@ -12,7 +12,7 @@ import { request, RequestError } from "../types";
 import { Book, errorText, Saved } from "./data";
 import { Overview, Behavior } from "./Insights";
 import { Heatmap } from "./Heatmap";
-import { History } from "./History";
+import { History, HistoryPosition } from "./History";
 import { Replay } from "./Replay";
 import "./career.css";
 
@@ -28,6 +28,7 @@ export function Career({
   const [book, set] = useState<Book>();
   const [tab, show] = useState(0);
   const [offset, page] = useState(0);
+  const position = useRef<HistoryPosition | undefined>(undefined);
   const [error, fail] = useState("");
   const [damaged, recovery] = useState(false);
   const [confirm, ask] = useState(0);
@@ -110,7 +111,7 @@ export function Career({
           </div>
           <div key={tab} className="book-content" role="tabpanel">
             {tab === 3 ? (
-              <History key={offset} {...{ watch, offset, page }} />
+              <History key={offset} {...{ watch, offset, page, position }} />
             ) : (
               <>
                 {error && <p role="alert">{error}</p>}
