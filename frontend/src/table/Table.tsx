@@ -35,7 +35,7 @@ export function Table({
     skipRunout,
     playing,
     best,
-    pool,
+    payout,
     view: g,
     settling,
   } = useTheatre(s);
@@ -61,6 +61,9 @@ export function Table({
       suspense: g.runout,
     });
   }, [ranking, g.over, duel, g.runout]);
+  useEffect(() => {
+    if (g.over && playing) mixer.prepare("podium");
+  }, [g.over, playing]);
   const star =
     g.done && (!s.fast || g.over) ? (
       <button
@@ -73,6 +76,11 @@ export function Table({
       </button>
     ) : null;
   const winners = g.seats.filter((v) => v.won);
+  const paid = payout
+    ? g.pots
+        .slice(0, payout.pool + Number(payout.phase === "landed"))
+        .reduce((sum, pot) => sum + pot.amount, 0)
+    : 0;
   const cap = g.interval ? g.interval - ((g.hand - 1) % g.interval) : 0;
   useEffect(() => {
     hide(false);
@@ -87,7 +95,7 @@ export function Table({
           fast={s.fast}
           inspect={inspect}
           best={best}
-          pool={pool}
+          payout={payout}
           settling={settling}
         >
           <div ref={rail} className="rail" aria-hidden="true" />
@@ -120,10 +128,8 @@ export function Table({
             </button>
           </>
         ) : settling ? (
-          <strong>
-            {pool === undefined
-              ? "摊牌中…"
-              : "正在分配第 " + (pool + 1) + " 个底池"}
+          <strong className="payout-total">
+            {payout ? "已派发 " + fmt(paid) + " / " + fmt(g.pot) : "摊牌中…"}
           </strong>
         ) : g.over ? (
           <>

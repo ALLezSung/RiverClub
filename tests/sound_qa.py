@@ -77,6 +77,13 @@ def run():
         page.set_default_timeout(9500)
         page.add_init_script(OBSERVE)
         errors = []
+        assets = []
+        page.on(
+            "request",
+            lambda r: (
+                assets.append(r.url.split("/audio/")[1]) if "/audio/" in r.url else None
+            ),
+        )
         page.on("pageerror", lambda err: errors.append(str(err)))
         settings = {"master": 73, "game": 62, "ui": 11, "music": 48, "speed": 2}
         assert page.request.post(url + "/api/effects", data=settings).ok
@@ -106,15 +113,19 @@ def run():
             )
 
         page.locator("nav button:enabled").first.wait_for()
+        assert not assets
         click("游戏设置")
         page.wait_for_function("probe.music.at(-1)===427")
+        assert sorted(assets) == ["clips.json", "foley.wav", "neon.wav"]
         page.locator(".settings h2 button").click()
         deal()
+        assert sorted(assets) == ["clips.json", "foley.wav", "neon.wav", "velvet.wav"]
         assert len(session.game.alive()) == 2
         sound(16000, 0)
         assert page.evaluate("probe.fades.slice(-3)") == [1, 0, 1]
         leave()
         deal()
+        assert assets.count("velvet.wav") == assets.count("neon.wav") == 1
         page.locator(".bar .all").wait_for()
         assert session.game.seats[1].folded
         assert len(session.game.alive()) == 3

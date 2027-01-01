@@ -186,6 +186,7 @@ def run():
         assert session.progress.records[0].hands == 1
         assert not page.locator(".rail>*").count()
         page.locator(".end .wide").click()
+        page.wait_for_function("audioLog.loops.at(-1)[0]===427")
         start_game(page)
         page.wait_for_selector(".rail:empty")
         shove()

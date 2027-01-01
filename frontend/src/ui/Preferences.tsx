@@ -107,7 +107,13 @@ export function usePreferences(fail: (e: unknown) => void) {
       timer.current = window.setTimeout(flush, 100);
     } else void flush();
   };
-  return { prefs, savePending, change, receive };
+  return {
+    prefs,
+    ready: server.current !== null,
+    savePending,
+    change,
+    receive,
+  };
 }
 
 function Toggle({

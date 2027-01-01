@@ -405,6 +405,39 @@ def test_fast_model_failure_stays_private_until_action_is_published(tmp_path):
     asyncio.run(exercise())
 
 
+def test_idle_session_waits_for_an_action_or_a_subscriber(tmp_path, monkeypatch):
+    async def exercise():
+        from .test_career import table
+
+        original = asyncio.sleep
+        sleeps = []
+
+        async def record(delay):
+            sleeps.append(delay)
+            await original(delay)
+
+        s = Session(Store(tmp_path / "idle.db"), delay=lambda: 0)
+        g = table(2)
+        assert g.actor == 0
+        monkeypatch.setattr(asyncio, "sleep", record)
+        s.replace(g)
+        await original(0)
+        with s.subscribe():
+            await original(0)
+            s.command(dict(op="act", action="fold", version=s.version))
+            await original(0)
+            assert g.done and not sleeps
+        s.command(dict(op="next", version=s.version))
+        await original(0)
+        assert g.actor == 1 and not sleeps
+        with s.subscribe():
+            await original(0)
+            assert sleeps and not s.task.done()
+        s.replace()
+
+    asyncio.run(exercise())
+
+
 def test_last_spectator_disconnect_pauses_automatic_deal(tmp_path):
     async def exercise():
         store = Store(tmp_path / "watch.db")

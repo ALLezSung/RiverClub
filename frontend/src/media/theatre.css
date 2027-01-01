@@ -177,6 +177,58 @@
   outline-offset: 0.3cqw;
   border-radius: 0.2cqw;
 }
+.pot.awarding:not(:only-child) {
+  background: #113137;
+  box-shadow: 0 0 0 0.3cqw #113137;
+  color: #fff3bc;
+}
+.pools.compact .pot.awarding {
+  outline-offset: 0.05cqw;
+  box-shadow: none;
+}
+.pot.awarding small {
+  color: #ffda63;
+}
+.pot.paid {
+  color: #b6d3c9;
+}
+.pot.paid .chips-pot {
+  opacity: 0.4;
+}
+.seat.paid {
+  border-color: #c6a66a;
+}
+.seat.paid .act {
+  color: #ebcf91;
+}
+.seat.receiving .avatar,
+.seat.credited .avatar {
+  outline: 0.16cqw solid #ffdf75;
+}
+.seat.credited .act {
+  background: #7bf1be;
+  color: #102f30;
+  box-shadow: inset 0 -0.18cqw #4bcd9b;
+}
+.seat.credited .counter {
+  color: #8effce;
+}
+.bar .payout-total {
+  min-width: 16em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .decor .seat.credited .act {
+    animation: credit 0.16s ease-out;
+  }
+}
+@keyframes credit {
+  from {
+    transform: translateY(0.16cqw);
+    background: #d5ffe6;
+  }
+}
 .counter {
   position: absolute;
   left: 0;
@@ -197,6 +249,12 @@
   text-shadow: 0 1px 2px #061023;
 }
 @media (prefers-reduced-motion: reduce) {
+  .pot.awarding:not(:only-child) {
+    transform: none !important;
+  }
+  .table[data-payout] .rail .flying-chips {
+    visibility: hidden;
+  }
   .app *,
   .app *::after {
     animation: none !important;

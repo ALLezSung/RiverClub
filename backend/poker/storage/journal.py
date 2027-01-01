@@ -199,9 +199,14 @@ class Journal:
             db.execute("delete from favorites where id=?", (key,))
             db.execute("delete from favorite_meta where id=?", (key,))
 
-    def get(self, key):
+    def replay_source(self, key):
+        # Compare the stored payload before reusing a replay, including old
+        # favorites that have no revision and records edited by another process.
         with self.connect() as db:
             row = db.execute("select hand from favorites where id=?", (key,)).fetchone()
         if not row:
             raise ValueError("找不到收藏")
-        return json.loads(row[0])
+        return row[0]
+
+    def get(self, key):
+        return json.loads(self.replay_source(key))

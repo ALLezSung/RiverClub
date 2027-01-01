@@ -69,7 +69,7 @@ function App() {
   const close = () => open("");
   const dismiss = () => dismissLobby(close, prefs.decor);
   const openSettings = () => open("settings");
-  const { prefs, savePending, receive, change } = usePreferences(fail);
+  const { prefs, ready, savePending, receive, change } = usePreferences(fail);
   const sound = !prefs.muted;
   const audioButton = (
     <IconButton
@@ -113,8 +113,9 @@ function App() {
   const visual = useVisualBudget(prefs, !!g);
 
   useEffect(() => {
-    mixer.effect(prefs);
-  }, [prefs]);
+    // A gesture can arrive before the stored mute preference.
+    if (ready) mixer.effect(prefs);
+  }, [prefs, ready]);
   useEffect(() => {
     if (!g) mixer.visit({ scene: "neon", duel: false, suspense: false });
   }, [!!g]);

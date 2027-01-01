@@ -22,6 +22,7 @@ type Frame = {
   game: Game;
   index: number;
   steps: number;
+  hero_steps?: number[];
   net: number;
   odds: number | null;
   advice: { equity: number | null; option: Suggestion | null } | null;
@@ -163,6 +164,7 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
   const [slow, markSlow] = useState<Target>();
   const { target, frame, auto, error, first, visited } = review;
   const steps = first?.steps ?? 0;
+  const turns = first?.hero_steps ?? [];
   const { index, omni } = target;
   const pending = !visited[index] && !error;
   const last = Math.max(steps - 1, 0);
@@ -177,15 +179,25 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
     return () => {
       document.removeEventListener("visibilitychange", hide);
       mixer.visit({ scene: "neon", duel: false, suspense: false });
+      // Eviction is best effort. Closing a window can interrupt this request.
+      void request(
+        "review/" + encodeURIComponent(item.id) + "/close",
+        {},
+      ).catch(() => {});
     };
-  }, []);
+  }, [item.id]);
   useEffect(() => {
     if (!pending) return;
     let live = true;
     async function load() {
       try {
         const data = await request<Frame>(
-          "review/" + item.id + "?step=" + index + "&omni=" + omni,
+          "review/" +
+            encodeURIComponent(item.id) +
+            "?step=" +
+            index +
+            "&omni=" +
+            omni,
         );
         if (!live) return;
         if (
@@ -302,7 +314,26 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
           </aside>
         </>
       )}
-      <div className="review-controls">
+      <div
+        className="review-controls"
+        onKeyDown={(e) => {
+          if (
+            !turns.length ||
+            !e.shiftKey ||
+            e.altKey ||
+            e.ctrlKey ||
+            e.metaKey
+          )
+            return;
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const next =
+            e.key === "ArrowRight"
+              ? turns.find((step) => step > index)
+              : turns.filter((step) => step < index).at(-1);
+          if (next !== undefined) go(next);
+        }}
+      >
         <button disabled={!index} onClick={() => go(index - 1)}>
           <StepBack />
           上一步
@@ -341,10 +372,20 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
         </button>
         <Slider
           aria-label="复盘进度"
+          railLabel={turns.length ? "你的行动点" : undefined}
+          aria-keyshortcuts={
+            turns.length ? "Shift+ArrowLeft Shift+ArrowRight" : undefined
+          }
+          title={
+            turns.length
+              ? "点击菱形或按 Shift + ← / → 跳到你的行动点"
+              : undefined
+          }
           aria-valuetext={
             frame && frame.index !== index
               ? `前往第 ${index + 1} 步，当前第 ${frame.index + 1} 步`
-              : `第 ${index + 1} 步，共 ${steps} 步`
+              : `第 ${index + 1} 步，共 ${steps} 步` +
+                (turns.includes(index) ? "，你的行动" : "")
           }
           disabled={!last}
           value={index}
@@ -354,10 +395,43 @@ export function Replay({ item, close }: { item: Saved; close: () => void }) {
           onChange={(e) =>
             go(+e.target.value, e.currentTarget.matches(":active"))
           }
-        />
-        <b>
-          {frame ? frame.index + 1 : "–"} / {steps}
-        </b>
+        >
+          {turns.map((step, i) => {
+            // Keep nearby targets separate even in a long sequence of raises.
+            const gap = Math.min(
+              step - (turns[i - 1] ?? -last),
+              (turns[i + 1] ?? last * 2) - step,
+            );
+            return (
+              <button
+                key={step}
+                type="button"
+                className="turn-mark"
+                aria-label={`第 ${step + 1} 步 · 你的行动`}
+                aria-current={step === index ? "step" : undefined}
+                style={{
+                  left: (step / last) * 100 + "%",
+                  maxWidth: (gap / last) * 100 + "%",
+                }}
+                onPointerDown={pause}
+                onClick={() => go(step)}
+              >
+                <i />
+              </button>
+            );
+          })}
+        </Slider>
+        <div className="review-readout">
+          <b>
+            {frame ? frame.index + 1 : "–"} / {steps}
+          </b>
+          {!!turns.length && (
+            <small>
+              <i />
+              你的行动
+            </small>
+          )}
+        </div>
       </div>
     </main>
   );
