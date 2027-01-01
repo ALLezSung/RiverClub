@@ -2,7 +2,8 @@ import { Cue, Game, fmt } from "../types";
 import { Stage, deck } from "./stage";
 
 type Kind<T> = Extract<Cue, { kind: T }>;
-type Highlight = (pool?: number) => void;
+export type Payout = Kind<"award"> & { phase: "flight" | "landed" | "done" };
+type Highlight = (payout: Payout) => void;
 // Payout and return labels share one line with the all-in announcement.
 const allInMs = 514;
 
@@ -203,7 +204,13 @@ function payout(
   celebrated.add(level);
   const source = s.pool(c.pool);
   const active = s.query('[data-pool="' + c.pool + '"]');
-  s.clock.span(t, 0, () => focus(c.pool));
+  const multiple = s.g.pots.length > 1;
+  const launch = t + 85;
+  const flight = 360;
+  const landing = launch + flight;
+  s.clock.span(t, 0, () => focus({ ...c, phase: "flight" }));
+  if (multiple)
+    s.clock.span(landing, 0, () => focus({ ...c, phase: "landed" }));
   s.tween(
     active,
     t,
@@ -223,8 +230,14 @@ function payout(
   );
   for (const a of c.awards) {
     const dest = s.stack(a.seat);
-    s.coins(source, dest, a.amount, t + 85, 360);
-    s.count(a.seat, running[a.seat], a.amount, t);
+    s.coins(source, dest, a.amount, launch, flight);
+    s.count(
+      a.seat,
+      running[a.seat],
+      a.amount,
+      t,
+      multiple ? landing : undefined,
+    );
     running[a.seat] += a.amount;
     if (accent && level >= 2)
       s.burst(
@@ -233,7 +246,7 @@ function payout(
         Math.max(5, Math.ceil((level * 4) / Math.sqrt(c.awards.length))),
       );
   }
-  s.sound(t + 325, "chip", 0.74, 0.91);
+  s.sound(multiple ? landing : t + 325, "chip", 0.74, 0.91);
   if (accent && level >= 3)
     s.sound(t + 202, "spark", 0.64, level === 5 ? 0.92 : 1.18);
   else if (c.awards.some((a) => a.seat === 0))
@@ -254,7 +267,10 @@ function payout(
     s.sound(t + 655, "ping", 0.63, 1.48);
     s.banner("♛   ROYAL FLUSH   ♛", t + 715, 700, "royal");
   }
-  return t + (accent && level === 5 ? 1415 : 722);
+  const end = t + (accent && level === 5 ? 1415 : 722);
+  if (multiple && c.pool === s.g.pots.length - 1)
+    s.clock.span(end, 0, () => focus({ ...c, phase: "done" }));
+  return end;
 }
 
 // Public cues are descriptive only. A skipped, hidden or interrupted batch

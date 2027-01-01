@@ -4,23 +4,29 @@ import { Preferences } from "../ui/Preferences";
 import { mixer } from "./mixer";
 import { Clock } from "./clock";
 import { measureBets, Point, Stage } from "./stage";
-import { compose } from "./choreography";
+import { compose, type Payout } from "./choreography";
 
 // The rules engine settles once. Use its exact per-seat awards to expose
-// balances and results only as the relevant pot is announced.
-function publicPayout(g: Game, cues?: Cue[], pool?: number): Game {
+// the current winners on announcement and their stacks only on landing.
+function publicPayout(g: Game, cues?: Cue[], payout?: Payout): Game {
   if (
     !g.done ||
     !g.show ||
     !cues?.some((c) => c.kind === "award") ||
-    pool === g.pots.length - 1
+    payout?.phase === "done" ||
+    (payout && g.pots.length === 1)
   )
     return g;
-  const announced = pool ?? -1;
+  const announced = payout?.pool ?? -1;
   const won = g.seats.map(() => 0);
+  const chips = g.seats.map((v) => v.chips - v.won);
   for (const cue of cues) {
     if (cue.kind !== "award" || cue.pool > announced) continue;
-    for (const a of cue.awards) won[a.seat] += a.amount;
+    for (const a of cue.awards) {
+      won[a.seat] += a.amount;
+      if (cue.pool < announced || payout?.phase === "landed")
+        chips[a.seat] += a.amount;
+    }
   }
   return {
     ...g,
@@ -29,8 +35,8 @@ function publicPayout(g: Game, cues?: Cue[], pool?: number): Game {
     seats: g.seats.map((v, i) => ({
       ...v,
       rank: v.playing ? 0 : v.rank,
-      label: pool === undefined ? "" : v.label,
-      chips: v.chips - v.won + won[i],
+      label: payout ? v.label : "",
+      chips: chips[i],
       won: won[i],
     })),
   };
@@ -56,10 +62,10 @@ export function useTheatre(s: State) {
       ? s.cues
       : undefined;
   const playing = !!(batch || incoming);
-  const [activePool, focus] = useState<number>();
-  const pool = incoming ? undefined : activePool;
+  const [active, focus] = useState<Payout>();
+  const payout = incoming ? undefined : active;
   const g = s.game!;
-  const view = publicPayout(g, incoming || batch, pool);
+  const view = publicPayout(g, incoming || batch, payout);
   const skip = () => {
     clock.current?.stop();
     mixer.stopShots();
@@ -132,17 +138,18 @@ export function useTheatre(s: State) {
       focus(undefined);
     });
   }, [s.version]);
-  const winners = pool === undefined ? [] : g.pots[pool]?.winners || [];
-  const best = playing
-    ? winners.flatMap((i) => g.best?.[i] || [])
-    : Object.values(g.best || {}).flat();
+  const finished = payout?.phase === "done";
+  const best =
+    playing && !finished
+      ? (payout?.awards ?? []).flatMap((a) => g.best?.[a.seat] || [])
+      : Object.values(g.best || {}).flat();
   return {
     rail,
     skip,
     skipRunout,
     playing,
     best,
-    pool,
+    payout: finished ? undefined : payout,
     view,
     settling: view !== g,
   };

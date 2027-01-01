@@ -44,6 +44,7 @@ class Session:
         self.timeout = timeout
         self.delay = delay
         self.clients = set()
+        self._activity = asyncio.Event()
         self.game = None
         self.slot = None
         self.saved_position = None
@@ -120,6 +121,7 @@ class Session:
     def subscribe(self):
         q = asyncio.Queue(maxsize=8)
         self.clients.add(q)
+        self._activity.set()
         try:
             q.put_nowait(self.state())
             yield q
@@ -129,6 +131,7 @@ class Session:
     def report(self, cues=None):
         self.batch = cues or []
         self.revision += 1
+        self._activity.set()
         if self.clients:
             self.broadcast(self.response())
 
@@ -475,11 +478,18 @@ class Session:
             self.report()
             raise
 
+    async def _wait_for_activity(self):
+        # The single session task checks its predicate and clears the event
+        # without yielding. A new subscriber or a published change wakes it.
+        self._activity.clear()
+        await self._activity.wait()
+
     async def _advance(self):
         g = self.game
         while self.game is g:
             if (not self.clients and not self.pending) or g.actor == 0:
-                await asyncio.sleep(0.08)
+                await self._wait_for_activity()
+                continue
             elif self.feed.reveal is not None:
                 feed = self.feed
                 start = monotonic()
@@ -497,12 +507,15 @@ class Session:
                 if len(g.alive()) == 1:
                     return
                 if not self.spectate:
-                    await asyncio.sleep(0.1)
+                    await self._wait_for_activity()
                     continue
                 if not self.fast:
                     # Spectators see the full payout of multi-pot hands.
                     left = 1.95 + 0.75 * len(g.pots) + 0.8 * (len(g.alive()) == 2)
                     while left > 0 and g.done and self.game is g:
+                        if not self.clients:
+                            await self._wait_for_activity()
+                            continue
                         start = monotonic()
                         await asyncio.sleep(0.06)
                         if self.clients:

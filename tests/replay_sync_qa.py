@@ -25,7 +25,8 @@ WIRE = """(() => {
   const q = window.reviewQA = {requests: []};
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
-    if (!url.pathname.startsWith("/api/review/")) return send(input, init);
+    if (!url.pathname.startsWith("/api/review/") || url.pathname.endsWith("/close"))
+      return send(input, init);
     q.requests.push(Number(url.searchParams.get("step")));
     if (!q.next) return send(input, init);
     const mode = q.next;
@@ -185,6 +186,8 @@ def run():
         advice = page.locator(".local-ref b").inner_text()
         slider = page.get_by_label("复盘进度")
         assert page.evaluate("reviewQA.requests") == [0, 0]
+        assert page.locator(".turn-mark").count() == 1
+        assert page.locator(".turn-mark").get_attribute("aria-current") == "step"
         assert " BB" not in page.locator(".review-head strong").inner_text()
 
         # Holding a forward response keeps the last confirmed frame intact.
@@ -202,7 +205,7 @@ def run():
         # data before the response arrives, even if the user seeks again.
         slider.press("End")
         ready(page, 6)
-        slider.press("Home")
+        page.get_by_role("button", name="第 1 步 · 你的行动").click()
         ready(page, 1)
         assert not page.locator(".shown,.seat.win,.seat.out,.best").count()
         slider.press("End")

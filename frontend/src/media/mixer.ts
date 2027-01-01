@@ -1,6 +1,7 @@
 import type { Effects } from "../types";
 
 type Scene = "neon" | "velvet" | "podium";
+type Asset = Scene | "foley";
 type Bus = "game" | "music" | "ui" | "master";
 type Clip =
   | "shuffle"
@@ -16,7 +17,7 @@ type Shots = Record<Clip, [number, number]>;
 type Loop = { source: AudioBufferSourceNode; gain: GainNode };
 type Scoring = { scene: Scene; duel: boolean; suspense: boolean };
 
-// Four decoded buffers are shared across hands, never recreated per frame.
+// Keep the shot bank and at most two recently requested music tracks.
 // A muted or obscured window loses transient cues, never defers them.
 class Mixer {
   private ctx?: AudioContext;
@@ -24,7 +25,10 @@ class Mixer {
   private buses?: Record<Bus, GainNode>;
   private musicFilter?: BiquadFilterNode;
   private delayGain?: GainNode;
-  private buffers = new Map<string, AudioBuffer>();
+  private buffers = new Map<Asset, AudioBuffer>();
+  private loading = new Set<Asset>();
+  private recent: Scene[] = [];
+  private paused = false;
   private clips?: Shots;
   private playing?: Loop;
   private current?: Scene;
@@ -36,6 +40,16 @@ class Mixer {
   // Two visible windows share one game. Only the focused one is audible.
   private foreground() {
     return !document.hidden && document.hasFocus();
+  }
+
+  private audible(key?: Asset) {
+    const p = this.prefs;
+    if (!p?.master || p.muted || !this.foreground()) return false;
+    return !!(key === "foley"
+      ? p.game || p.ui
+      : key
+        ? p.music
+        : p.game || p.ui || p.music);
   }
 
   unlock() {
@@ -66,43 +80,54 @@ class Mixer {
         send.gain.value = 0;
         low.connect(delay).connect(send).connect(master);
         this.sync();
-        void this.load("foley");
-        fetch("/audio/clips.json")
-          .then((r) => r.json())
-          .then((v) => (this.clips = v))
-          .catch(() => {});
-        void this.load(this.score.scene);
-        for (const scene of ["neon", "velvet", "podium"])
-          if (scene !== this.score.scene) void this.load(scene);
       } catch {
         return;
       }
     }
-    if (
-      this.foreground() &&
-      this.ctx.state === "suspended" &&
-      !this.prefs?.muted
-    )
+    if (this.ctx.state === "suspended" && this.audible())
       void this.ctx.resume().catch(() => {});
   }
 
-  private async load(key: string) {
+  prepare(scene: Scene) {
+    if (!this.ctx || !this.audible(scene)) return;
+    if (this.recent[0] !== scene) {
+      this.recent = [scene, ...this.recent.filter((s) => s !== scene)];
+      if (this.recent.length > 2) this.buffers.delete(this.recent.pop()!);
+    }
+    void this.load(scene);
+  }
+
+  private async load(key: Asset) {
+    if (this.buffers.has(key) || this.loading.has(key)) return;
+    this.loading.add(key);
     try {
-      const res = await fetch("/audio/" + key + ".wav");
-      if (!res.ok) return;
-      const buf = await this.ctx!.decodeAudioData(await res.arrayBuffer());
+      const [res, clips] = await Promise.all([
+        fetch("/audio/" + key + ".wav"),
+        key === "foley" ? fetch("/audio/clips.json") : undefined,
+      ]);
+      if (!res.ok || (clips && !clips.ok)) return;
+      const [bytes, index] = await Promise.all([
+        res.arrayBuffer(),
+        clips?.json(),
+      ]);
+      if (!this.audible(key) || (key !== "foley" && !this.recent.includes(key)))
+        return;
+      const buf = await this.ctx!.decodeAudioData(bytes);
+      // A late decode must not bring back an evicted or superseded scene.
+      if (key === "foley") this.clips = index;
+      else if (!this.recent.includes(key)) return;
       this.buffers.set(key, buf);
-      this.sync();
+      if (key === this.score.scene) this.sync();
     } catch {
       /* The table remains playable when audio decoding is unavailable. */
+    } finally {
+      this.loading.delete(key);
     }
   }
   effect(prefs: Effects) {
     this.prefs = prefs;
     if (prefs.muted || !prefs.master) this.stopShots();
     this.sync();
-    if (this.foreground() && !prefs.muted && this.ctx?.state === "suspended")
-      void this.ctx.resume().catch(() => {});
   }
   visit(score: Scoring) {
     if (score.scene !== this.score.scene) this.stopShots();
@@ -113,11 +138,15 @@ class Mixer {
     if (!this.foreground()) {
       this.stopShots();
       // Suspending the context preserves the current bar without a replay.
-      void this.ctx?.suspend().catch(() => {});
+      this.pause();
     } else {
-      if (!this.prefs?.muted) void this.ctx?.resume().catch(() => {});
       this.sync();
     }
+  }
+  private pause() {
+    if (!this.ctx || this.paused) return;
+    this.paused = true;
+    void this.ctx.suspend().catch(() => {});
   }
   private stopMusic() {
     const old = this.playing,
@@ -157,9 +186,21 @@ class Mixer {
       c.currentTime,
       0.25,
     );
-    if (!this.foreground()) return;
+    if (!this.audible()) {
+      this.pause();
+      return;
+    }
+    // A rapid focus/mute change can precede completion of suspend().
+    if (this.paused || c.state === "suspended") void c.resume().catch(() => {});
+    this.paused = false;
+    if (p.game || p.ui) void this.load("foley");
+    if (!p.music) {
+      if (this.playing) this.stopMusic();
+      return;
+    }
     if (scene === this.current) return;
     if (this.playing) this.stopMusic();
+    this.prepare(scene);
     const buf = this.buffers.get(scene);
     if (!buf) return;
     const source = c.createBufferSource(),

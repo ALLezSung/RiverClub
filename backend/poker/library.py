@@ -1,13 +1,15 @@
 """Menu-only routes. A live runout cannot be inspected through the career counters."""
 
 import asyncio
+import json
+from collections import OrderedDict
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .analysis.career import report
 from .analysis.export import export_csv
-from .analysis.review import review
+from .analysis.review import Replay
 
 
 class NewName(BaseModel):
@@ -27,6 +29,8 @@ class Clear(BaseModel):
 def library(session):
     routes = APIRouter(prefix="/api")
     journal = session.store.journal
+    # Per local server, bounded even when a window closes without notifying us.
+    replays = OrderedDict()
 
     def ready():
         if session.game is not None:
@@ -65,17 +69,33 @@ def library(session):
     async def rename(key: str, data: NewName):
         ready()
         revision = journal.rename(key, data.title, data.revision)
+        replays.pop(key, None)
         return dict(ok=True, revision=revision)
 
     @routes.post("/history/{key}/delete")
     async def delete(key: str, data: DeleteFavorite):
         ready()
         journal.delete(key, data.revision)
+        replays.pop(key, None)
+        return dict(ok=True)
+
+    @routes.post("/review/{key}/close")
+    async def close_review(key: str):
+        replays.pop(key, None)
         return dict(ok=True)
 
     @routes.get("/review/{key}")
     async def frame(key: str, step: int = 0, omni: bool = False):
         ready()
-        return await asyncio.to_thread(review, journal.get(key), step, omni)
+        entry = replays.pop(key, None)
+        source = journal.replay_source(key)
+        if entry is None or entry[0] != source:
+            entry = source, Replay(json.loads(source))
+        replays[key] = entry
+        if len(replays) > 4:
+            replays.popitem(last=False)
+        result = await asyncio.to_thread(entry[1].frame, step, omni)
+        ready()
+        return result
 
     return routes

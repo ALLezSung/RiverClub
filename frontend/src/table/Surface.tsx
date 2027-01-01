@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import type { Payout } from "../media/choreography";
 import { fmt, Game, streets } from "../types";
 import { avatar, ImageCard, Scene } from "./Scene";
 import { knockoutAvatar } from "./art";
@@ -92,7 +93,7 @@ export function Surface({
   fast = false,
   inspect,
   best = [],
-  pool,
+  payout,
   settling = false,
   omni,
   children,
@@ -102,7 +103,7 @@ export function Surface({
   fast?: boolean;
   inspect?: (i: number) => void;
   best?: string[];
-  pool?: number;
+  payout?: Payout;
   settling?: boolean;
   omni?: boolean;
   children?: React.ReactNode;
@@ -118,8 +119,10 @@ export function Surface({
       ? g.pots
       : [{ amount: g.pot, winners: [] }];
   const winners = g.seats.filter((v) => v.won);
+  const pool = payout?.pool;
+  const current = pools.length > 1 ? payout : undefined;
   return (
-    <div className="table" data-hand={g.hand}>
+    <div className="table" data-hand={g.hand} data-payout={current?.phase}>
       <Scene />
       <div
         className={"pools" + (pools.length > 3 ? " compact" : "")}
@@ -128,7 +131,15 @@ export function Surface({
         {pools.map((pot, j) => (
           <div
             key={j}
-            className={"pot" + (pool === j ? " awarding" : "")}
+            className={
+              "pot" +
+              (pool === j
+                ? " awarding"
+                : current && j < current.pool
+                  ? " paid"
+                  : "")
+            }
+            aria-current={pool === j ? "step" : undefined}
             role="listitem"
             data-pool={j}
           >
@@ -174,7 +185,10 @@ export function Surface({
           out = !layoutOnly && v.rank > 0,
           absent = v.rank < 0,
           hole = layoutOnly ? [] : v.hole,
-          equity = g.equity?.shares[i];
+          equity = g.equity?.shares[i],
+          share = current?.awards.find((a) => a.seat === i),
+          previous = !!current && !share && v.won > 0,
+          amount = share?.amount ?? v.won;
         return (
           <Fragment key={i}>
             {!layoutOnly && !!v.bet && !g.done && (
@@ -195,7 +209,9 @@ export function Surface({
                 turn && "active",
                 absent ? "absent" : out ? "out" : v.folded && "fold",
                 i === 0 && "self",
-                !layoutOnly && v.won > 0 && "win",
+                !layoutOnly && v.won > 0 && (previous ? "paid" : "win"),
+                share &&
+                  (current?.phase === "landed" ? "credited" : "receiving"),
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -251,7 +267,7 @@ export function Surface({
               <div
                 className={
                   "act" +
-                  (v.won >= 10000000 && v.label.length > 2 ? " condensed" : "")
+                  (amount >= 10000000 && v.label.length > 2 ? " condensed" : "")
                 }
               >
                 {layoutOnly ? (
@@ -264,8 +280,10 @@ export function Surface({
                     {g.equity?.main ? "主池权益" : "权益"}{" "}
                     {(equity * 100).toFixed(1)}%
                   </span>
-                ) : v.won ? (
-                  "+" + fmt(v.won) + " " + v.label
+                ) : previous ? (
+                  "已获 +" + fmt(v.won)
+                ) : amount ? (
+                  "+" + fmt(amount) + " " + v.label
                 ) : v.label && !v.folded && g.show ? (
                   v.label
                 ) : absent ? (
@@ -301,22 +319,29 @@ export function Surface({
       <div className="status">
         {layoutOnly
           ? ""
-          : settling && pool === undefined
-            ? "摊牌中…"
-            : g.done
-              ? winners.length > 1
-                ? winners.length + " 人分得筹码"
-                : winners.map((v) => v.name + " +" + fmt(v.won)).join(" · ") ||
-                  "无人跟注 · 退回大盲"
-              : fast
-                ? "快速结算中…"
-                : g.actor === null
-                  ? "摊牌"
-                  : g.actor === 0
-                    ? inspect
-                      ? "请选择行动"
-                      : "你的行动点"
-                    : g.seats[g.actor].name + " 行动中"}
+          : current
+            ? (current.pool ? "边池 " + current.pool : "主池") +
+              " · " +
+              (current.pool + 1) +
+              " / " +
+              pools.length
+            : settling && pool === undefined
+              ? "摊牌中…"
+              : g.done
+                ? winners.length > 1
+                  ? winners.length + " 人分得筹码"
+                  : winners
+                      .map((v) => v.name + " +" + fmt(v.won))
+                      .join(" · ") || "无人跟注 · 退回大盲"
+                : fast
+                  ? "快速结算中…"
+                  : g.actor === null
+                    ? "摊牌"
+                    : g.actor === 0
+                      ? inspect
+                        ? "请选择行动"
+                        : "你的行动点"
+                      : g.seats[g.actor].name + " 行动中"}
       </div>
       {children}
     </div>

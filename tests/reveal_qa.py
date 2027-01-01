@@ -117,6 +117,18 @@ def split_and_reconnect(page, session, url):
     first = session.game.pots[0]["amount"] // 4
     assert page.locator(".self .act").inner_text().startswith(f"+{first:,} ")
     assert not page.locator(".bar .result").count()
+    page.locator(".self.credited").wait_for()
+    assert page.locator(".seat.win").count() == 4
+    total = sum(p["amount"] for p in session.game.pots)
+    paid = session.game.pots[0]["amount"]
+    assert page.locator(".payout-total").inner_text() == f"已派发 {paid:,} / {total:,}"
+    page.locator(".pot.awarding[data-pool='1']").wait_for()
+    second = session.game.pots[1]["amount"] // 3
+    assert page.locator(".self .act").inner_text().startswith(f"+{second:,} ")
+    assert page.locator(".seat.win").count() == 3
+    assert page.locator(".seat.paid .act").inner_text() == f"已获 +{first:,}"
+    assert page.locator(".pot.paid").count() == 1
+    assert not page.locator(".bar .result").count()
     # A second client skips locally and deals the next hand while this
     # connection is down. The snapshot must remove the previous counters.
     page.evaluate("syncQA.socket.close()")
@@ -127,6 +139,7 @@ def split_and_reconnect(page, session, url):
     assert response.ok, response.text()
     page.locator('.table[data-hand="2"]').wait_for()
     assert not page.locator(".counter,.rail>*,.pot.awarding").count()
+    assert not page.locator(".credited,.receiving,.paid").count()
     leave(page)
 
 

@@ -6,6 +6,7 @@ type Props = Omit<ComponentProps<"input">, "type" | "min" | "max" | "value"> & {
   max: number;
   value: number;
   railRef?: Ref<HTMLSpanElement>;
+  railLabel?: string;
   projection?: { at: number; width: number };
 };
 
@@ -16,6 +17,7 @@ export function Slider({
   max,
   value,
   railRef,
+  railLabel,
   projection,
   children,
   ...input
@@ -28,7 +30,13 @@ export function Slider({
     : undefined;
   return (
     <span className="slider" style={style}>
-      <span className="slider-rail" ref={railRef} aria-hidden="true">
+      <span
+        className="slider-rail"
+        ref={railRef}
+        role={railLabel ? "group" : undefined}
+        aria-label={railLabel}
+        aria-hidden={railLabel ? undefined : true}
+      >
         <span style={{ width: fraction * 100 + "%" }} />
         {children}
       </span>

@@ -271,7 +271,7 @@ export class Stage {
       );
     }
   }
-  count(i: number, from: number, amount: number, t: number) {
+  count(i: number, from: number, amount: number, t: number, landing?: number) {
     const b = this.query('[data-seat="' + i + '"] .identity b');
     if (!b) return;
     // During a showdown even the presence of a counter would identify a
@@ -292,10 +292,14 @@ export class Stage {
     };
     if (this.g.show) this.clock.span(t, 0, begin);
     else begin();
-    this.clock.span(t + 271, 360, (p) => {
-      const el = this.counters.get(i);
-      if (el) el.textContent = fmt(from + Math.round(amount * ease(p)));
-    });
+    this.clock.span(
+      landing ?? t + 271,
+      landing === undefined ? 360 : 235,
+      (p) => {
+        const el = this.counters.get(i);
+        if (el) el.textContent = fmt(from + Math.round(amount * ease(p)));
+      },
+    );
   }
   flip(el: HTMLElement | null, t: number, ms: number, angle = 0) {
     if (!el) return;

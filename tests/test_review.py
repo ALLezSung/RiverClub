@@ -1,6 +1,7 @@
 """Favorites must not become raw saves, and display must never become advice."""
 
 import asyncio
+import json
 import sqlite3
 from copy import deepcopy
 from random import Random
@@ -10,13 +11,96 @@ from httpx import ASGITransport, AsyncClient
 
 from backend.poker.agents.reference import reference
 from backend.poker.analysis.archive import capture
-from backend.poker.analysis.review import review
+from backend.poker.analysis.review import Replay, review
 from backend.poker.api import create_app
 from backend.poker.engine import Game
 from backend.poker.session import Session
 from backend.poker.storage import Store
 
 from .test_career import play, table
+
+
+def test_replay_reuses_actions_without_sharing_views(monkeypatch):
+    from backend.poker.engine.replay import apply_event
+
+    record = capture(play(table(8)))
+    replay = Replay(record)
+    applied, observed = [], []
+
+    def trace(game, event):
+        applied.append(event)
+        apply_event(game, event)
+
+    monkeypatch.setattr("backend.poker.analysis.review.apply_event", trace)
+    first = replay.frame(18, True, observed.append)
+    assert len(applied) == 18 and first["game"]["seats"][1]["hole"]
+    first["game"]["events"].clear()
+    observed[0]["seats"].clear()
+    for index, extra in [(19, 1), (19, 0), (17, 1), (8, 0), (10, 2)]:
+        applied.clear()
+        frame = replay.frame(index, False, observed.append)
+        assert len(applied) == extra
+        assert frame["game"]["events"] == record["events"][: index + 2]
+        for view in (frame["game"], observed[-1]):
+            assert all(not v["hole"] and "style" not in v for v in view["seats"][1:])
+    assert replay.frame(replay.steps - 1)["game"]["pots"] == record["result"]["pots"]
+
+
+def test_replay_cache_lifetime_and_replaced_favorite(tmp_path, monkeypatch):
+    async def exercise():
+        store = Store(tmp_path / "review.db")
+        opened = []
+
+        def build(hand):
+            opened.append(hand["hand"])
+            return Replay(hand)
+
+        monkeypatch.setattr("backend.poker.library.Replay", build)
+        store.journal.star("demo", capture(play(table(2))))
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app(Session(store))),
+            base_url="http://localhost",
+        ) as api:
+            path = "/api/review/demo"
+            assert (await api.get(path)).is_success
+            assert (await api.get(path + "?step=1&omni=true")).is_success
+            assert len(opened) == 1
+            assert (await api.post(path + "/close", json={})).is_success
+            assert (await api.get(path)).is_success and len(opened) == 2
+            # Another process may replace the payload while retaining the id.
+            with store.db() as db:
+                db.execute(
+                    "update favorites set hand=? where id='demo'",
+                    (json.dumps(capture(play(table(3)))),),
+                )
+            result = (await api.get(path)).json()
+            assert len(result["game"]["seats"]) == 3 and len(opened) == 3
+            with store.db() as db:
+                db.execute("delete from favorites where id='demo'")
+            assert (await api.get(path)).json()["detail"] == "找不到收藏"
+
+    asyncio.run(exercise())
+
+
+def test_replay_marks_only_the_positions_before_my_choices():
+    # The hero opens and faces a re-raise on the same street, then acts last
+    # on all three public streets. No extra frame requests are needed.
+    replay = Replay(capture(play(table(2, 0), 500, 1000)))
+    first = replay.frame(0, advisor=lambda _: None)
+    assert first["hero_steps"] == [0, 2, 4, 6, 8]
+    assert first["game"]["board"] == [] and len(first["game"]["events"]) == 2
+    assert replay.frame(0, True, lambda _: None)["hero_steps"] == first["hero_steps"]
+    for step in range(first["steps"]):
+        frame = replay.frame(step, advisor=lambda _: None)
+        assert (step in first["hero_steps"]) == (frame["game"]["actor"] == 0)
+        assert ("hero_steps" in frame) == (step == 0)
+
+    # A blind can be an automatic all-in. A fold, unlike a forced blind,
+    # was a real decision and is the last available marker for that player.
+    forced = capture(play(table(2, 1, 200)))
+    assert review(forced, 0, advisor=lambda _: None)["hero_steps"] == []
+    folded = capture(play(table(3, 0), "fold"))
+    assert review(folded, 0, advisor=lambda _: None)["hero_steps"] == [0]
 
 
 def test_allin_frame_order_and_final_accounting():
@@ -26,6 +110,7 @@ def test_allin_frame_order_and_final_accounting():
     assert [len(f["game"]["board"]) for f in frames] == [0, 0, 3, 4, 5, 5]
     assert frames[0]["odds"] == 0.25
     assert frames[0]["steps"] == 6 and frames[0]["advice"]["option"]
+    assert frames[0]["hero_steps"] == [0]
     assert all(not f["game"]["done"] and not f["game"]["best"] for f in frames[:-1])
     assert all(f["game"]["equity"] and f["game"]["runout"] for f in frames[1:-1])
     assert frames[-1]["net"] == g.seats[0].chips - 200

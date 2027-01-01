@@ -314,6 +314,15 @@ def run(root, *, fresh=False, chromium=False):
                             "c=>Boolean(c.getContext('2d'))"
                         )
                         check_overwrite(page, original)
+                        # This random match may never reach the rankings. Keep
+                        # checking the packaged track without preloading it in play.
+                        duration = page.evaluate("""async () => {
+                            const r = await fetch('/audio/podium.wav');
+                            const context = new OfflineAudioContext(2, 1, 24000);
+                            const music = await context.decodeAudioData(await r.arrayBuffer());
+                            return Math.round(music.duration * 10);
+                        }""")
+                        assert duration == 288
                     page.wait_for_timeout(400)
                     page.close()
                     print(f"Offline boot {boot}: {VERSION} verified", flush=True)

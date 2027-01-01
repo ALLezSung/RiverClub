@@ -236,6 +236,22 @@ def run():
         assert page.evaluate(
             "window.originalTable===document.querySelector('.scene canvas')"
         )
+        marks = page.locator(".review-controls .turn-mark")
+        assert marks.count() == 4
+        slider = page.get_by_label("复盘进度")
+        marks.nth(1).click()
+        page.locator('.review-stage[aria-busy="false"] .self.active').wait_for()
+        assert marks.nth(1).get_attribute("aria-current") == "step"
+        assert page.locator(".slots .filled").count() == 3
+        assert page.locator(".local-ref b").inner_text()
+        slider.press("Shift+ArrowRight")
+        page.locator('.review-stage[aria-busy="false"] .self.active').wait_for()
+        assert marks.nth(2).get_attribute("aria-current") == "step"
+        assert page.locator(".slots .filled").count() == 4
+        slider.press("Shift+ArrowLeft")
+        assert marks.nth(1).get_attribute("aria-current") == "step"
+        slider.press("Home")
+        page.locator('.review-stage[aria-busy="false"]').wait_for()
         click("下一步")
         page.wait_for_selector(".review-controls button:first-child:enabled")
         click("上一步")
